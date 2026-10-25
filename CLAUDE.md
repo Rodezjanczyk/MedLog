@@ -51,8 +51,12 @@ Debug builds are `pl.medlog.debug`, release is `pl.medlog` (they install side by
 - Manual DI: `di/AppContainer.kt`; ViewModels via `ui/MedlogViewModelFactory.kt`.
 - Photos: content-addressed `filesDir/photos/<sha256>.jpg`; events carry only hashes; no photos table.
 - Reminders: `ReminderScheduler.rescheduleAll()` cancels all stored request codes, then schedules
-  WARN / DUE / OVERDUE+12h / OVERDUE+24h per **active** placement; times inside quiet hours shift to the
-  end of quiet hours. Boot/package-replaced → `BootReceiver` → `RescheduleWorker`.
+  WARN / DUE / OVERDUE+12h / next daily overdue nudge per **active** placement (`ReminderPlan`, pure);
+  times inside quiet hours shift to the end of quiet hours. Each fired reminder reschedules.
+  Boot/package-replaced → `BootReceiver` → `RescheduleWorker` with missed-DUE catch-up (only there);
+  time-zone/clock change → reschedule without catch-up.
+- Backup: **no Google cloud backup** (`data_extraction_rules.xml` excludes all); the `.medlog` file is the
+  only off-device copy.
 - **Privacy:** health data never leaves the devices. The manifest declares **no `INTERNET`** permission —
   don't add network libraries, analytics or crash reporters. (Planned Nearby sync needs none.)
 
@@ -69,14 +73,15 @@ and in every PR say plainly which behaviour could only be compiled, not run.
 ## Roadmap (details in SPEC.md §13)
 3. **Warranty PDF** — written, not yet run on a device. Pure: `report/WarrantyClaim.kt` (model) →
    `ReportContent.kt` (rows, text) → `PdfLayout.kt` (pages); Android: `WarrantyPdf.kt` (draw + share).
-4. **Encrypted backup** — `.medlog` = events + photos + settings blob → PBKDF2-HMAC-SHA256 (210k) +
-   AES-256-GCM; import goes through the *same merge engine* the sync will use (`sync/merge/`).
+4. **Encrypted backup** — core done (pure, tested): `sync/backup/BackupFile.kt` (format + crypto),
+   `sync/merge/MergeEngine.kt` (merge-only plan). Next: 4b = repository apply + Settings UI + SAF
+   (mockups: claude.ai design "MedLog — mockupy"). Password only, no recovery key, no "replace" mode.
 5. **Nearby sync** — Nearby Connections, `P2P_POINT_TO_POINT`, pairing by confirming a shared code;
    exchange per-`deviceId` max `deviceSeq` watermarks, send missing events, then missing photo hashes.
    Permissions: `BLUETOOTH_SCAN` (neverForLocation), `ADVERTISE`, `CONNECT`, `NEARBY_WIFI_DEVICES`; no location.
 6. **Polish** — site-rotation hints, editable profiles, stats.
 
-Good first tasks: `Projector`/`Payloads` unit tests (need the `org.json` test dep above); UI for the
+Good first tasks: `Projector`/`Payloads` unit tests (the `org.json` test dep is now in place); UI for the
 existing-but-unused `PLACEMENT_EDITED` event; remove unused imports.
 
 ## Conventions
