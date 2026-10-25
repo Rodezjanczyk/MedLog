@@ -1,0 +1,7 @@
+# Copy to signing.properties (git-ignored) and put your keystore next to it.
+# Without signing.properties the release build falls back to the debug key —
+# fine for CI, but such an APK can NOT update over an app signed with the real key.
+storeFile=keystore/medlog-release.jks
+storePassword=CHANGE_ME
+keyAlias=medlog
+keyPassword=CHANGE_ME

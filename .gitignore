@@ -1,0 +1,26 @@
+# Gradle / Kotlin / Android build output
+.gradle/
+.kotlin/
+/build
+/app/build/
+/app/release/
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+
+# IDE
+*.iml
+/.idea
+
+# Machine-specific
+/local.properties
+.DS_Store
+
+# Signing material — NEVER commit. The keystore is what makes in-place app updates
+# work on the user's devices; whoever holds it can ship "updates" to them.
+# Keep the real files locally / in a password manager; CI gets them from secrets.
+/keystore/*
+!/keystore/signing.properties.example
+!/keystore/README.md

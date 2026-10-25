@@ -1,0 +1,182 @@
+package pl.medlog.ui.add
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.medlog.data.model.BodySite
+import pl.medlog.data.model.ProductProfile
+import pl.medlog.ui.common.DateTimeField
+import pl.medlog.ui.common.DropdownField
+import pl.medlog.ui.common.SectionCard
+import pl.medlog.ui.medlogViewModel
+import pl.medlog.ui.rememberContainer
+
+@Composable
+fun AddPlacementScreen(
+    categoryArg: String,
+    onSaved: () -> Unit,
+    onScan: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val vm: AddPlacementViewModel = medlogViewModel(categoryArg)
+    val form by vm.form.collectAsStateWithLifecycle()
+    val container = rememberContainer()
+    val scan by container.scanInbox.collectAsStateWithLifecycle()
+
+    LaunchedEffect(scan) {
+        scan?.let {
+            vm.applyScan(it)
+            container.scanInbox.value = null
+        }
+    }
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (vm.profiles.isEmpty()) {
+            Text("Brak profili dla tej kategorii. Dodaj profil w Ustawieniach.")
+            return@Column
+        }
+
+        androidx.compose.material3.OutlinedButton(
+            onClick = onScan,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Skanuj etykietę") }
+
+        form.scanNote?.let { note ->
+            Text(
+                note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        SectionCard("Produkt") {
+            DropdownField(
+                label = "Profil",
+                value = form.profile ?: vm.profiles.first(),
+                options = vm.profiles,
+                optionLabel = ProductProfile::displayName,
+                onSelect = vm::pickProfile,
+            )
+            form.profile?.let { p ->
+                Text(
+                    "${p.manufacturer} · REF ${p.refNumber} · nosić ${p.wearHours / 24} dni",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        SectionCard("Założenie") {
+            DropdownField(
+                label = "Miejsce na ciele",
+                value = form.site,
+                options = BodySite.entries,
+                optionLabel = BodySite::plLabel,
+                onSelect = vm::pickSite,
+            )
+            DateTimeField(
+                label = "Data",
+                value = form.appliedAt,
+                onChange = vm::setAppliedAt,
+            )
+        }
+
+        SectionCard("Z opakowania (opcjonalnie)") {
+            OutlinedTextField(
+                value = form.lot,
+                onValueChange = vm::setLot,
+                label = { Text("LOT") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = form.serialNumber,
+                onValueChange = vm::setSerial,
+                label = { Text("Numer seryjny (SN)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = form.expiryDate,
+                onValueChange = vm::setExpiry,
+                label = { Text("Data ważności (RRRR-MM-DD)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        SectionCard("Przypomnienie") {
+            StepperRow(
+                label = "Czas noszenia (dni)",
+                value = form.wearHours / 24,
+                onDec = { vm.setWearHours((form.wearHours / 24 - 1).coerceAtLeast(1) * 24) },
+                onInc = { vm.setWearHours((form.wearHours / 24 + 1) * 24) },
+            )
+            StepperRow(
+                label = "Ostrzeżenie przed (godz)",
+                value = form.warnBeforeHours,
+                onDec = { vm.setWarnBefore(form.warnBeforeHours - 1) },
+                onInc = { vm.setWarnBefore(form.warnBeforeHours + 1) },
+            )
+        }
+
+        SectionCard("Notatka (opcjonalnie)") {
+            OutlinedTextField(
+                value = form.note,
+                onValueChange = vm::setNote,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+            )
+        }
+
+        Button(
+            onClick = { vm.save(onSaved) },
+            enabled = form.canSave,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (form.saving) "Zapisywanie…" else "Zapisz")
+        }
+    }
+}
+
+@Composable
+private fun StepperRow(label: String, value: Int, onDec: () -> Unit, onInc: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            androidx.compose.material3.OutlinedButton(onClick = onDec) { Text("−") }
+            Text("$value", style = MaterialTheme.typography.titleMedium)
+            androidx.compose.material3.OutlinedButton(onClick = onInc) { Text("+") }
+        }
+    }
+}

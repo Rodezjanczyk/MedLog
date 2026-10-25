@@ -1,0 +1,11 @@
+* text=auto
+
+# Scripts must keep LF (gradlew breaks on Linux runners with CRLF)
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+
+*.jar binary
+*.jks binary
+*.png binary
+*.jpg binary

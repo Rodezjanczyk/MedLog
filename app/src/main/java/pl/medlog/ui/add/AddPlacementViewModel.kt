@@ -1,0 +1,119 @@
+package pl.medlog.ui.add
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import pl.medlog.data.MedlogRepository
+import pl.medlog.data.model.BodySite
+import pl.medlog.data.model.Category
+import pl.medlog.data.model.ProductProfile
+import pl.medlog.scan.ScanFindings
+import java.time.Instant
+
+class AddPlacementViewModel(
+    private val repository: MedlogRepository,
+    categoryArg: String,
+) : ViewModel() {
+
+    val category: Category = runCatching { Category.valueOf(categoryArg) }.getOrDefault(Category.INFUSION_SET)
+    val profiles: List<ProductProfile> = repository.profilesFor(category)
+
+    data class Form(
+        val profile: ProductProfile? = null,
+        val site: BodySite = BodySite.OTHER,
+        val appliedAt: Instant = Instant.now(),
+        val lot: String = "",
+        val serialNumber: String = "",
+        val expiryDate: String = "",
+        val wearHours: Int = 72,
+        val warnBeforeHours: Int = 12,
+        val note: String = "",
+        val barcodeRaw: String? = null,
+        val photoHashes: List<String> = emptyList(),
+        val scanNote: String? = null,
+        val saving: Boolean = false,
+    ) {
+        val canSave: Boolean get() = profile != null && !saving
+    }
+
+    private val _form = MutableStateFlow(
+        Form(
+            profile = profiles.firstOrNull(),
+            wearHours = profiles.firstOrNull()?.wearHours ?: 72,
+            warnBeforeHours = profiles.firstOrNull()?.warnBeforeHours ?: 12,
+        ),
+    )
+    val form: StateFlow<Form> = _form.asStateFlow()
+
+    fun pickProfile(p: ProductProfile) = _form.update {
+        it.copy(profile = p, wearHours = p.wearHours, warnBeforeHours = p.warnBeforeHours)
+    }
+
+    fun pickSite(s: BodySite) = _form.update { it.copy(site = s) }
+    fun setAppliedAt(i: Instant) = _form.update { it.copy(appliedAt = i) }
+    fun setLot(v: String) = _form.update { it.copy(lot = v) }
+    fun setSerial(v: String) = _form.update { it.copy(serialNumber = v) }
+    fun setExpiry(v: String) = _form.update { it.copy(expiryDate = v) }
+    fun setWearHours(v: Int) = _form.update { it.copy(wearHours = v.coerceIn(1, 24 * 30)) }
+    fun setWarnBefore(v: Int) = _form.update { it.copy(warnBeforeHours = v.coerceIn(0, 72)) }
+    fun setNote(v: String) = _form.update { it.copy(note = v) }
+
+    fun applyScan(f: ScanFindings) {
+        val matched = f.matchedProfileId?.let { id -> profiles.firstOrNull { it.id == id } }
+        _form.update { form ->
+            form.copy(
+                profile = matched ?: form.profile,
+                wearHours = matched?.wearHours ?: form.wearHours,
+                warnBeforeHours = matched?.warnBeforeHours ?: form.warnBeforeHours,
+                lot = f.lot ?: form.lot,
+                serialNumber = f.serialNumber ?: form.serialNumber,
+                expiryDate = f.expiryDate ?: form.expiryDate,
+                barcodeRaw = f.barcodeRaw ?: form.barcodeRaw,
+                photoHashes = (form.photoHashes + listOfNotNull(f.photoHash)).distinct(),
+                scanNote = buildScanNote(f, matched != null),
+            )
+        }
+    }
+
+    private fun buildScanNote(f: ScanFindings, profileMatched: Boolean): String {
+        val bits = buildList {
+            if (profileMatched) add("rozpoznano produkt po kodzie")
+            else if (f.gtin != null) add("kod GTIN ${f.gtin} nieznany — wybierz profil ręcznie")
+            else if (f.refNumber != null) add("z etykiety: REF ${f.refNumber}")
+            if (f.lot != null) add("LOT ${f.lot}")
+            if (f.expiryDate != null) add("ważność ${f.expiryDate}")
+            if (f.photoHash != null) add("zdjęcie zapisane")
+        }
+        return if (bits.isEmpty()) "nie odczytano danych z etykiety" else bits.joinToString(" · ")
+    }
+
+    fun save(onDone: () -> Unit) {
+        val f = _form.value
+        val profile = f.profile ?: return
+        _form.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            repository.addPlacement(
+                profile = profile,
+                category = category,
+                manufacturer = profile.manufacturer,
+                model = profile.model,
+                refNumber = profile.refNumber,
+                lot = f.lot,
+                serialNumber = f.serialNumber,
+                expiryDate = f.expiryDate,
+                site = f.site,
+                appliedAt = f.appliedAt,
+                wearHours = f.wearHours,
+                warnBeforeHours = f.warnBeforeHours,
+                note = f.note,
+                barcodeRaw = f.barcodeRaw,
+                photoHashes = f.photoHashes,
+            )
+            onDone()
+        }
+    }
+}

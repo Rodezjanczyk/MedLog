@@ -1,0 +1,350 @@
+# MedLog — specyfikacja (wersja do wglądu)
+
+Aplikacja pomocnicza do obsługi pompy insulinowej i CGM (Medtronic / Guardian).
+Rejestruje wkłucia i sensory, przypomina o wymianie, generuje log do reklamacji,
+synchronizuje się między telefonem a tabletem **bez kont i bez serwera**.
+
+Status: **etapy 1–2 zrealizowane** (rdzeń offline + skanowanie etykiet działają na tablecie).
+Kolejne etapy wg §13. Instrukcja budowania i wgrywania: [`README.md`](README.md).
+
+---
+
+## 1. Cel i zakres
+
+**W zakresie (v1):**
+- Skan etykiety wkłucia / sensora (kod kreskowy GS1 + OCR + zdjęcie pudełka).
+- Rejestr: co założono, kiedy, w które miejsce ciała, z którego opakowania (LOT / REF / SN / data ważności).
+- Przypomnienia: wkłucie +3 dni, sensor Guardian +7 dni (konfigurowalne, z wyprzedzeniem).
+- Zdarzenia elementu: założono / zdjęto planowo / **awaria** / wypadło / odczyn w miejscu wkłucia — z notatką i zdjęciami.
+- Log reklamacyjny: gotowy dokument (PDF + tekst) z wszystkimi danymi potrzebnymi Medtronic.
+- Powiadomienia lokalne (działają offline).
+- Kopia zapasowa: eksport/import zaszyfrowanego pliku.
+- Synchronizacja telefon ↔ tablet, device-to-device.
+
+**Poza zakresem v1:** liczenie bolusów/dawek, integracja z Carelink, wykresy glikemii,
+wiele profili pacjentów, konto w chmurze, publikacja w Google Play.
+
+---
+
+## 2. Platforma i stack
+
+| Element | Wybór | Uzasadnienie |
+|---|---|---|
+| Język | Kotlin | natywnie, najlepsze wsparcie ML Kit / CameraX / AlarmManager |
+| UI | Jetpack Compose + Material 3 | szybkie ekrany, jeden język z logiką |
+| Baza | Room (SQLite) | lokalna, offline, stabilna |
+| Ustawienia | DataStore | proste klucz-wartość |
+| Aparat | CameraX | podgląd + analiza klatek |
+| Skan | ML Kit Barcode + Text Recognition (on-device) | działa offline, bez opłat |
+| Przypomnienia | AlarmManager (`setExactAndAllowWhileIdle`) + WorkManager (kontrola dzienna) | dokładne alarmy, przetrwają reboot |
+| Synchronizacja | Nearby Connections API (Google Play Services) | P2P Bluetooth/Wi-Fi Direct, bez konta, bez serwera |
+| PDF | Android `PrintedPdfDocument` | bez zależności |
+| DI | ręczny graf (`AppContainer`) | mała aplikacja, mniej zależności |
+
+- `minSdk = 31` (Android 12), `targetSdk` = najnowsze (36). Urządzenia docelowe: S23 Ultra i Galaxy Tab Active5 są na Androidzie 15/16, więc `minSdk 31` daje zapas i czysty, nowoczesny model uprawnień (Bluetooth, powiadomienia).
+- Zdjęcia trzymane w pamięci wewnętrznej aplikacji (`filesDir/photos/<sha256>.jpg`) — bez uprawnień do pamięci zewnętrznej.
+
+---
+
+## 3. Model danych — dziennik zdarzeń (event-sourced)
+
+Zamiast synchronizować „stan bazy", synchronizujemy **niezmienny dziennik zdarzeń**.
+Stan aplikacji = deterministyczne złożenie (fold) wszystkich zdarzeń posortowanych po `(createdAt, id)`.
+Dzięki temu scalanie z drugiego urządzenia jest bezkonfliktowe (suma zbiorów zdarzeń),
+a przy edycji tego samego pola wygrywa nowszy wpis (last-writer-wins po znaczniku czasu).
+To też naturalny model dla dziennika medycznego — pełna historia jest zawsze zachowana.
+
+### 3.1 Zdarzenie
+
+```
+Event {
+  id:         String     // "<deviceId>-<ULID>"  — globalnie unikalne, sortowalne
+  deviceId:   String     // losowy UUID nadany przy pierwszym uruchomieniu
+  createdAt:  Instant     // zegar urządzenia autora
+  type:       EventType
+  entityType: "placement" | "profile" | "settings"
+  entityId:   String
+  payload:    JSON        // pola ustawiane/zmieniane tym zdarzeniem
+}
+```
+
+`EventType`: `PLACEMENT_APPLIED`, `PLACEMENT_REMOVED`, `PLACEMENT_FAILED`,
+`PLACEMENT_DISLODGED`, `PLACEMENT_SITE_REACTION`, `PLACEMENT_NOTE`, `PLACEMENT_EDITED`,
+`PROFILE_UPSERTED`, `SETTINGS_CHANGED`.
+
+### 3.2 Encje wynikowe (po złożeniu)
+
+**ProductProfile** — szablon produktu (seed + edytowalny):
+```
+id, category (INFUSION_SET | CGM_SENSOR | RESERVOIR | OTHER),
+manufacturer, model, refNumber,
+defaultWearHours, warnBeforeHours,
+knownGtins: [String]          // do auto-rozpoznania przy skanie
+```
+
+**Placement** — jeden fizyczny element założony na ciało:
+```
+id, profileId, category,
+lot, refNumber, serialNumber, expiryDate,
+site (miejsce ciała), barcodeRaw,
+appliedAt, plannedChangeAt (liczone),
+removedAt, outcome (SCHEDULED | FAILED | DISLODGED | REACTION | null),
+photoHashes: [String]
+```
+
+**PlacementEvent** — timeline elementu (wyprowadzony ze zdarzeń o tym `entityId`):
+```
+at, type, notes, photoHashes,
+failure: { symptom, deviceMessage, wearTimeAtFailureH }   // tylko dla awarii
+```
+
+**Photo** — `hash (sha256), path, takenAt, kind (BOX_FRONT | BOX_BACK | SITE | ERROR_SCREEN | OTHER)`.
+Binaria synchronizowane osobno (patrz §7).
+
+**Settings** — `patientName, pumpModel, pumpSerial, defaultReminderHour, quietHoursStart/End, siteRotationEnabled`.
+
+### 3.3 Seed profili Medtronic (wartości domyślne, edytowalne w aplikacji)
+
+Zestaw użytkownika: **pompa MiniMed 780G, sensor Guardian 4** — to jest domyślny zestaw wybrany przy pierwszym uruchomieniu.
+
+| Kategoria | Model | REF (typ.) | Czas noszenia | Ostrzeżenie przed |
+|---|---|---|---|---|
+| Sensor CGM | **Guardian 4 Sensor** | MMT-7040A | 7 dni | 12 h |
+| Wkłucie | Quick-set | MMT-386/387/396/397 | 3 dni | 12 h |
+| Wkłucie | Mio Advance | MMT-243/244/245/246 | 3 dni | 12 h |
+| Wkłucie | Mio | MMT-941…975 | 3 dni | 12 h |
+| Zbiornik | MiniMed 3,0 ml | MMT-332A | z wkłuciem | — |
+| Sensor CGM | Guardian Sensor (3) | MMT-7020 | 7 dni | 12 h |
+
+Numery REF to punkt wyjścia — przy pierwszym skanie danego opakowania przypisujesz profil,
+a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
+
+---
+
+## 4. Ekrany i przepływy
+
+1. **Dziś (pulpit)**
+   - Kafel aktywnego wkłucia i aktywnego sensora: licznik „zmień za 1 d 4 h", pasek postępu.
+   - Alerty: element przeterminowany / awaria niezgłoszona.
+   - Duże przyciski: **+ Wkłucie**, **+ Sensor**.
+
+2. **Skanowanie / nowy element**
+   - Podgląd CameraX, automatyczne wykrycie kodu kreskowego.
+   - „Zrób zdjęcie pudełka" (zapisywane jako dowód).
+   - Formularz z uzupełnionymi polami: profil, LOT, SN, data ważności, **miejsce ciała**
+     (ręczny wybór z listy: brzuch L/P góra/dół, ramię L/P, udo L/P, pośladek L/P — bez podpowiedzi rotacji w v1), data i godzina założenia (domyślnie: teraz).
+   - Zapis → tworzy zdarzenie `PLACEMENT_APPLIED`, planuje przypomnienia.
+
+3. **Historia**
+   - Lista elementów, filtry: wkłucia / sensory / tylko awarie / zakres dat.
+   - Wejście → **szczegóły elementu**.
+
+4. **Szczegóły elementu**
+   - Wszystkie pola, zdjęcia, timeline zdarzeń.
+   - Akcje: „Zdjęto (planowo)", „**Zgłoś awarię**", „Wypadło", „Odczyn w miejscu wkłucia", „Dodaj notatkę/zdjęcie".
+   - „**Generuj log reklamacyjny**".
+
+5. **Reklamacje**
+   - Lista wygenerowanych zgłoszeń + szybkie utworzenie z listy awarii.
+   - Udostępnij PDF / skopiuj tekst / udostępnij ze zdjęciami.
+
+6. **Ustawienia**
+   - Dane do reklamacji: imię i nazwisko, model + SN pompy.
+   - Profile produktów i czasy wymiany.
+   - Godziny ciszy, domyślna godzina przypomnień.
+   - **Synchronizacja**: sparuj urządzenie, „Synchronizuj teraz", status/log.
+   - **Kopia zapasowa**: eksportuj / importuj zaszyfrowany plik, auto-eksport po każdej zmianie.
+
+---
+
+## 5. Skanowanie etykiet Medtronic — ✅ zrealizowane (etap 2)
+
+Ekran „Skanuj etykietę" (CameraX + ML Kit **on-device, offline**). Po zdjęciu:
+
+1. **Kod kreskowy (ML Kit Barcode, model wbudowany)** — GS1-128 / DataMatrix. Parser `scan/Gs1Parser.kt` czyta:
+   - `(01)` GTIN → mapowanie na profil,
+   - `(17)` data ważności `RRMMDD` (obsługa „dzień 00 = koniec miesiąca"),
+   - `(10)` LOT, `(21)` SN, `(11)/(16)` data produkcji.
+   6 testów jednostkowych, w tym dokładny format pudełka Guardian 4 z dostarczonego zdjęcia.
+2. **OCR (ML Kit Text Recognition, model wbudowany)** — gdy brak/niepełny kod. `scan/LabelTextParser.kt`:
+   wyrażenia na `REF`, `LOT`, `SN`, daty (nowsza = ważność, starsza = produkcja), zgadywanie modelu.
+3. **Zawsze**: zdjęcie etykiety zapisane (content-addressed `filesDir/photos/<sha256>.jpg`) i dołączone do wpisu jako dowód.
+
+Wyniki trafiają na formularz „Nowy wpis" (prefill profilu, LOT, SN, ważności) z krótką notką co odczytano.
+Nieznany GTIN → użytkownik wybiera profil, aplikacja zapamiętuje mapowanie GTIN→profil (`scan/GtinStore.kt`).
+Seed: GTIN `00763000523794` → Guardian 4 (potwierdzony z pudełka LOT HG9PQLL).
+Zdjęcia można też dodać na ekranie szczegółów (np. zrzut ekranu błędu pompy do reklamacji).
+
+Wzorzec testowy etykiety: [`docs/test-labels/guardian4-HG9PQLL.md`](docs/test-labels/guardian4-HG9PQLL.md).
+
+---
+
+## 6. Przypomnienia i powiadomienia
+
+- Po każdej zmianie stanu aplikacja przelicza `plannedChangeAt` dla aktywnych elementów.
+- Dla każdego aktywnego elementu planowane są alarmy:
+  - `plannedChangeAt − warnBeforeHours` — „zbliża się wymiana",
+  - `plannedChangeAt` — „wymień teraz",
+  - ponaglenie co 12 h po terminie (limit np. 3×).
+- `AlarmManager.setExactAndAllowWhileIdle`; kanał powiadomień o wysokim priorytecie.
+- `RECEIVE_BOOT_COMPLETED` → przeplanowanie po restarcie telefonu.
+- `WorkManager` raz dziennie jako siatka bezpieczeństwa (gdyby alarm przepadł).
+- Godziny ciszy przesuwają powiadomienie na najbliższą dozwoloną porę.
+
+---
+
+## 7. Synchronizacja telefon ↔ tablet (bez kont, bez serwera)
+
+### 7.1 Rekomendacja: Nearby Connections API
+
+- Transport dobierany automatycznie: Bluetooth LE → Wi-Fi Direct / hotspot. Zero internetu, zero konta.
+- Tryb `P2P_POINT_TO_POINT`, stały identyfikator usługi „medlog-sync".
+- **Pierwsze parowanie**: oba urządzenia pokazują ten sam 4-znakowy kod, potwierdzasz ręcznie. Później peer jest zapamiętany i akceptowany automatycznie.
+- **Wyzwalanie**: przycisk „Synchronizuj teraz" + automatyczna próba przy otwarciu aplikacji, gdy peer jest w zasięgu.
+
+### 7.2 Protokół
+
+1. Połączenie + weryfikacja kodu.
+2. Wymiana „stanu posiadania": dla każdego `deviceId` — najwyższy posiadany ULID
+   (wystarczy, bo zdarzenia danego urządzenia są monotoniczne). Kompaktowe, bez listy wszystkich ID.
+3. Każda strona wysyła zdarzenia nowsze niż deklarowany punkt drugiej strony.
+4. Wymiana listy hashy zdjęć → wysłanie brakujących binariów.
+5. Złożenie stanu, przeplanowanie przypomnień.
+
+Ten sam silnik scalania obsługuje import z pliku (§8) — dwa transporty, jedna logika.
+
+### 7.3 Alternatywa (plan B, gdyby Nearby był zawodny na tablecie)
+
+Mały serwer HTTP w aplikacji + wykrywanie przez NSD/mDNS, gdy oba urządzenia są w tej samej sieci Wi-Fi.
+Wymaga tylko uprawnienia `INTERNET`, ale działa jedynie w domowej sieci. Decyzję podejmiemy po uruchomieniu rdzenia offline.
+
+### 7.4 Uprawnienia (potwierdzone dla tego zestawu urządzeń)
+
+- Oba urządzenia (S23 Ultra, Tab Active5) na Androidzie 15/16 → **czysta ścieżka**:
+  `BLUETOOTH_SCAN` (z flagą `neverForLocation`), `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `NEARBY_WIFI_DEVICES`.
+- **Bez uprawnienia do lokalizacji.**
+- Nearby wymaga Google Play Services — obecne na obu (wymagane też przez aplikację Medtronic).
+
+---
+
+## 8. Kopia zapasowa / eksport
+
+- **Eksport**: wszystkie zdarzenia + zdjęcia → archiwum → szyfrowanie hasłem
+  (PBKDF2-HMAC-SHA256, 210 000 iteracji → AES-256-GCM) → plik `*.medlog`.
+- **Import**: odszyfrowanie → scalenie przez ten sam silnik co synchronizacja (bezpieczne przy wielokrotnym imporcie).
+- **Auto-eksport**: opcjonalnie po każdej zmianie do wybranego katalogu (np. folder synchronizowany przez Dysk/Quick Share, jeśli kiedyś zechcesz).
+- Plik przenosisz dowolnym kanałem (Quick Share, kabel + `adb pull`, komunikator) — to odpowiedź na „przesyłanie plików".
+
+---
+
+## 9. Log reklamacyjny (Medtronic)
+
+Generowany dokument zawiera:
+
+```
+ZGŁOSZENIE REKLAMACYJNE — <data>
+Pacjent: <imię nazwisko>
+Pompa: MiniMed <model>, SN <...>
+
+Produkt: <model> (REF <...>)
+LOT: <...>          SN: <...>           Ważność: <...>
+Założono:  2026-09-05 08:20   miejsce: lewe ramię
+Awaria:    2026-09-07 14:10
+Czas noszenia do awarii: 2 dni 5 h 50 min (z deklarowanych 7 dni)
+Objaw: <opis użytkownika>
+Komunikat urządzenia: <np. "SENSOR UPDATING przez 3 h">
+
+Załączniki: box_front.jpg, error_screen.jpg, site.jpg
+```
+
+Wyjście: PDF + czysty tekst do wklejenia w e-mail + udostępnienie ze zdjęciami przez `ACTION_SEND_MULTIPLE`.
+
+---
+
+## 10. Uprawnienia Androida
+
+| Uprawnienie | Po co |
+|---|---|
+| `CAMERA` | skan etykiet |
+| `POST_NOTIFICATIONS` (13+) | przypomnienia |
+| `USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM` | dokładne alarmy wymiany |
+| `RECEIVE_BOOT_COMPLETED` | przeplanowanie po restarcie |
+| `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `NEARBY_WIFI_DEVICES` | synchronizacja Nearby |
+
+Bez uprawnienia do lokalizacji. Bez dostępu do internetu w wersji z Nearby (można całkiem pominąć `INTERNET`).
+
+---
+
+## 11. Budowanie i instalacja
+
+- Na tej maszynie jest: Android Studio, JDK 21, SDK 36, build-tools 37, `adb` (`%LOCALAPPDATA%\Android\Sdk`).
+- Tablet **podłączony i widoczny** przez `adb`: `SM-X306B` (Galaxy Tab Active5), Android 16.
+- Projekt z Gradle Wrapperem (dociąga Gradle sam).
+- **Stały keystore release** (podpis niezmienny między kompilacjami i urządzeniami — aktualizacje „w miejscu" działają). Trzymany **lokalnie, poza repo** (`.gitignore`, patrz `keystore/README.md`) — po wypchnięciu projektu na GitHub nie może tam trafić.
+- Budowanie: `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
+- Instalacja: `adb install -r app-release.apk` (tablet po USB), potem ten sam plik wgrywasz na telefon.
+- Podpięcie ścieżki `adb` w skrypcie pomocniczym repo.
+
+---
+
+## 12. Struktura projektu
+
+```
+app/src/main/java/.../medlog/
+  data/
+    db/         Room: EventEntity, PhotoEntity, DAO
+    repo/       EventRepository, StateProjector, PlacementRepository
+    model/      modele domenowe, enumy
+    seed/       profile Medtronic, mapa GTIN
+  scan/         CameraX, MlKitBarcode, MlKitText, Gs1Parser
+  reminders/    ReminderScheduler, AlarmReceiver, BootReceiver, NotificationHelper
+  sync/
+    nearby/     NearbySyncService, protokół
+    backup/     szyfrowane archiwum eksport/import
+    merge/      MergeEngine (wspólny dla nearby + backup)
+  report/       WarrantyReportBuilder, PdfWriter
+  ui/           ekrany Compose, nawigacja, motyw
+  di/           graf zależności
+```
+
+---
+
+## 13. Plan wdrożenia (etapami, każdy etap = działający APK)
+
+1. **Rdzeń offline** — ✅ **gotowe.** Room + dziennik zdarzeń + projektor stanu; ekrany Dziś / Historia / Szczegóły; ręczne dodanie wkłucia i sensora (bez skanu); przypomnienia (dokładne alarmy + kontrola dzienna + po restarcie, z godzinami ciszy); log reklamacyjny jako tekst + udostępnianie; tryb ciemny; UI po polsku.
+2. **Skanowanie** — ✅ **gotowe.** CameraX + ML Kit (kod GS1 + OCR, modele wbudowane, offline), parser GS1 z testami, mapa GTIN→profil, zdjęcia dowodowe (content-addressed), prefill formularza, dodawanie zdjęć na ekranie szczegółów. R8 włączone, APK ograniczony do arm64-v8a → release **~24 MB**.
+3. **Log reklamacyjny** — PDF + zdjęcia w załączniku (tekst już jest).
+4. **Kopia zapasowa** — szyfrowany eksport/import `.medlog` + silnik scalania.
+5. **Synchronizacja Nearby** — parowanie, protokół, wymiana zdjęć.
+6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (np. średni czas do awarii sensora), R8/minify (mniejszy APK).
+
+### Odstępstwa od pierwotnego planu (etap 1)
+
+- **AGP 9.3** ma wbudowany Kotlin — nie stosujemy wtyczki `kotlin-android`; KSP 2.3.11.
+- Bez `kotlinx.serialization` — payloady zdarzeń budowane przez `org.json` (mniej zależności, format jawny).
+- Ustawienia (imię, SN pompy, godziny ciszy) trzymane w **DataStore**, poza dziennikiem zdarzeń — przy synchronizacji/backupie pojadą jako osobny, znakowany czasem blok „last-writer-wins" (patrz §8). Dziennik zdarzeń przewiduje typ `SETTINGS_CHANGED`, ale w v1 nieużywany.
+- `material-icons-extended` odrzucone (ważyło ~22 MB) — używamy `material-icons-core`.
+
+### Odstępstwa (etap 2)
+
+- ML Kit **modele wbudowane** (`com.google.mlkit:barcode-scanning`, `:text-recognition`) — działa w 100% offline, kosztem rozmiaru.
+- **R8/minify włączone** wcześniej niż planowano (etap 6) + `abiFilters = ["arm64-v8a"]` (oba urządzenia to arm64). Bez tego APK z modelami ML Kit ważył ~99 MB; teraz release **~24 MB**, debug ~63 MB. Jeśli kiedyś potrzebny emulator x86 — usunąć `abiFilters`.
+- Nowy typ zdarzenia `PLACEMENT_PHOTO_ADDED`; migracja Room 1→2 (kolumna `photoHashesCsv` w projekcji `placements` — event log nietknięty).
+- Ustawienia aparatu / latarki: pominięte w v1 (autofocus CameraX wystarcza).
+
+---
+
+## 14. Decyzje
+
+**Ustalone:**
+- Synchronizacja: Nearby Connections jako główny mechanizm + szyfrowany eksport/import pliku jako uzupełnienie i backup.
+- Urządzenia: S23 Ultra + Galaxy Tab Active5, Android 15/16 → czysta ścieżka uprawnień, bez lokalizacji.
+- Zestaw: MiniMed 780G + Guardian 4 (domyślny seed).
+- Kolejność prac: etapami wg §13, każdy etap = działający APK. Zaczynamy od etapu 1 (rdzeń offline).
+- DI: ręczny graf (`AppContainer`) — mniej zależności, apka jest mała.
+- `minSdk 31`.
+
+**Ustalone (druga runda):**
+- v1 loguje **tylko wkłucia i sensory**. Zbiornik/bateria — później, jeśli się przydadzą (kategorie zostają w modelu, nieaktywne).
+- Rotacja miejsc wkłucia — **etap 6**. W v1 miejsce ciała wybierasz ręcznie z listy, bez podpowiedzi.
+- Blokada aplikacji (biometria/PIN) — **nie w v1**. Polegamy na blokadzie ekranu urządzenia.

@@ -1,0 +1,53 @@
+package pl.medlog.ui.format
+
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+private val PL = Locale.forLanguageTag("pl-PL")
+private val zone: ZoneId get() = ZoneId.systemDefault()
+
+private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", PL)
+private val dateTimeFmt = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", PL)
+private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", PL)
+private val isoDate = DateTimeFormatter.ISO_LOCAL_DATE
+
+fun Instant.formatDate(): String = atZone(zone).format(dateFmt)
+fun Instant.formatDateTime(): String = atZone(zone).format(dateTimeFmt)
+fun Instant.formatTime(): String = atZone(zone).format(timeFmt)
+fun Instant.toIsoDate(): String = atZone(zone).toLocalDate().format(isoDate)
+
+/** "2 dni 5 godz", "za 14 godz", "3 godz temu" — coarse, human, Polish. */
+fun Duration.humanCoarse(): String {
+    val totalMin = abs(toMinutes())
+    val days = totalMin / (60 * 24)
+    val hours = (totalMin % (60 * 24)) / 60
+    val mins = totalMin % 60
+    return when {
+        days > 0 && hours > 0 -> "${days} ${plDni(days)} ${hours} godz"
+        days > 0 -> "${days} ${plDni(days)}"
+        hours > 0 && mins > 0 && hours < 6 -> "${hours} godz ${mins} min"
+        hours > 0 -> "${hours} godz"
+        else -> "${mins} min"
+    }
+}
+
+fun countdownLabel(remaining: Duration): String =
+    if (remaining.isNegative) "po terminie o ${remaining.humanCoarse()}"
+    else "zmień za ${remaining.humanCoarse()}"
+
+fun wearLabel(worn: Duration, planned: Int): String =
+    "noszone ${worn.humanCoarse()} z ${planned / 24} dni"
+
+private fun plDni(n: Long): String {
+    val mod10 = n % 10
+    val mod100 = n % 100
+    return when {
+        n == 1L -> "dzień"
+        mod10 in 2..4 && mod100 !in 12..14 -> "dni"
+        else -> "dni"
+    }
+}
