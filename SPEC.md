@@ -368,3 +368,10 @@ app/src/main/java/.../medlog/
 - v1 loguje **tylko wkłucia i sensory**. Zbiornik/bateria — później, jeśli się przydadzą (kategorie zostają w modelu, nieaktywne).
 - Rotacja miejsc wkłucia — **etap 6**. W v1 miejsce ciała wybierasz ręcznie z listy, bez podpowiedzi.
 - Blokada aplikacji (biometria/PIN) — **nie w v1**. Polegamy na blokadzie ekranu urządzenia.
+
+**Ustalone (trzecia runda, 2026-10-25):**
+- **Bez kopii w chmurze Google:** `<cloud-backup>` ma wykluczać bazę i zdjęcia (zostaje `<device-transfer>` przy konfiguracji nowego telefonu); jedyną kopią „na zewnątrz” jest plik `.medlog`.
+- **Kopia `.medlog`: tylko hasło + wyraźne ostrzeżenie**, bez kodu odzyskiwania. Import wyłącznie scala (dokłada brakujące), bez trybu „zastąp”.
+- **Ponaglenia po terminie co 24 h aż do zapisania wymiany** (zamiast limitu 24 h).
+- Bez SQLCipher — wystarcza szyfrowanie urządzenia (FBE) + blokada ekranu + brak kopii w chmurze + szyfrowany eksport.
+- Mockupy ekranów: projekt „MedLog — mockupy” na claude.ai (Design).
