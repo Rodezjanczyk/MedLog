@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,16 +26,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.medlog.data.model.EventType
+import pl.medlog.data.model.PhotoKind
 import pl.medlog.data.model.Placement
 import pl.medlog.data.model.TimelineEntry
 import pl.medlog.data.settings.MedlogSettings
+import pl.medlog.report.WarrantyClaim
+import pl.medlog.report.WarrantyPdf
 import pl.medlog.report.WarrantyReport
+import pl.medlog.scan.PhotoStore
 import pl.medlog.ui.common.DateTimeField
 import pl.medlog.ui.common.LabeledValue
 import pl.medlog.ui.common.PhotoRow
@@ -66,14 +78,15 @@ fun PlacementDetailScreen(
 
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
     val photoStore = rememberContainer().photoStore
+    var pendingKind by rememberSaveable { mutableStateOf(PhotoKind.OTHER.key) }
     val pickPhoto = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri != null) {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes != null) vm.addPhotos(listOf(photoStore.save(bytes)), kind = "attachment")
-        }
+        savePickedPhoto(context, uri, photoStore)?.let { vm.addPhotos(listOf(it), PhotoKind.fromKey(pendingKind)) }
     }
+    val scope = rememberCoroutineScope()
+    val warrantyPdf = remember { WarrantyPdf(context.applicationContext, photoStore) }
+    var exporting by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -110,14 +123,11 @@ fun PlacementDetailScreen(
             } else {
                 PhotoRow(p.photoHashes, photoStore)
             }
-            OutlinedButton(
-                onClick = {
-                    pickPhoto.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Dodaj zdjęcie (np. ekran błędu)") }
+            Text("Dodaj zdjęcie:", style = MaterialTheme.typography.bodySmall)
+            PhotoKindButtons { kind ->
+                pendingKind = kind.key
+                pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
         }
 
         SectionCard("Działania") {
@@ -132,11 +142,30 @@ fun PlacementDetailScreen(
             }
             Button(
                 onClick = {
+                    exporting = true
+                    scope.launch {
+                        runCatching {
+                            val photos = vm.reportPhotos()
+                            val claim = WarrantyClaim.build(p, timeline, settings, photos, Instant.now())
+                            withContext(Dispatchers.IO) { warrantyPdf.export(claim) }
+                        }.onSuccess {
+                            warrantyPdf.share(it, "Reklamacja: ${p.model}" + (p.lot?.let { lot -> ", LOT $lot" } ?: ""))
+                        }.onFailure {
+                            Toast.makeText(context, "Nie udało się utworzyć PDF: ${it.message}", Toast.LENGTH_LONG).show()
+                        }
+                        exporting = false
+                    }
+                },
+                enabled = !exporting,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (exporting) "Tworzę PDF…" else "Log reklamacyjny — PDF ze zdjęciami") }
+            OutlinedButton(
+                onClick = {
                     val text = WarrantyReport.buildText(p, timeline, settings)
                     WarrantyReport.share(context, text, "Reklamacja: ${p.model}")
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Generuj log reklamacyjny") }
+            ) { Text("Log jako tekst (do wklejenia w e-mail)") }
         }
 
         SectionCard("Historia") {
@@ -174,8 +203,8 @@ fun PlacementDetailScreen(
         )
         DetailDialog.Failure -> FailureDialog(
             onDismiss = { dialog = null },
-            onConfirm = { at, symptom, deviceMsg, note ->
-                vm.reportFailure(at, symptom, deviceMsg, note); dialog = null
+            onConfirm = { at, symptom, deviceMsg, note, photos ->
+                vm.reportFailure(at, symptom, deviceMsg, note, photos); dialog = null
             },
         )
         null -> Unit
@@ -183,6 +212,31 @@ fun PlacementDetailScreen(
 }
 
 private enum class DetailDialog { RemoveScheduled, Failure, Dislodged, Reaction, Note }
+
+private val PhotoKind.buttonLabel: String
+    get() = when (this) {
+        PhotoKind.BOX -> "Pudełko"
+        PhotoKind.ERROR_SCREEN -> "Ekran błędu"
+        PhotoKind.SITE -> "Miejsce wkłucia"
+        PhotoKind.OTHER -> "Inne"
+    }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotoKindButtons(onPick: (PhotoKind) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PhotoKind.entries.forEach { kind ->
+            OutlinedButton(onClick = { onPick(kind) }) { Text("+ ${kind.buttonLabel}") }
+        }
+    }
+}
+
+/** Copies a picked image into the content-addressed store; returns its hash. */
+private fun savePickedPhoto(context: Context, uri: Uri?, photoStore: PhotoStore): String? {
+    if (uri == null) return null
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    return photoStore.save(bytes)
+}
 
 @Composable
 private fun TimelineRow(entry: TimelineEntry) {
@@ -199,7 +253,8 @@ private fun TimelineRow(entry: TimelineEntry) {
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("${entry.at.formatDateTime()} — $label", style = MaterialTheme.typography.bodyMedium)
-        listOfNotNull(entry.symptom, entry.deviceMessage, entry.note).forEach {
+        val note = if (entry.type == EventType.PLACEMENT_PHOTO_ADDED) PhotoKind.fromKey(entry.note).plLabel else entry.note
+        listOfNotNull(entry.symptom, entry.deviceMessage, note).forEach {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -257,26 +312,50 @@ private fun NoteOnlyDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
 @Composable
 private fun FailureDialog(
     onDismiss: () -> Unit,
-    onConfirm: (Instant, String?, String?, String?) -> Unit,
+    onConfirm: (Instant, String?, String?, String?, List<Pair<String, PhotoKind>>) -> Unit,
 ) {
     var at by remember { mutableStateOf(Instant.now()) }
     var symptom by remember { mutableStateOf("") }
     var deviceMsg by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val photoStore = rememberContainer().photoStore
+    var photos by remember { mutableStateOf(listOf<Pair<String, PhotoKind>>()) }
+    var pendingKind by rememberSaveable { mutableStateOf(PhotoKind.ERROR_SCREEN.key) }
+    val pickPhoto = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        savePickedPhoto(context, uri, photoStore)?.let { hash ->
+            if (photos.none { it.first == hash }) photos = photos + (hash to PhotoKind.fromKey(pendingKind))
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Zgłoś awarię") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 DateTimeField("Kiedy", at, { at = it })
                 OutlinedTextField(symptom, { symptom = it }, label = { Text("Objaw") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(deviceMsg, { deviceMsg = it }, label = { Text("Komunikat urządzenia") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(note, { note = it }, label = { Text("Uwagi") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Text(
+                    if (photos.isEmpty()) "Zdjęcia (np. ekran błędu pompy, miejsce wkłucia):"
+                    else "Zdjęcia: " + photos.joinToString { it.second.buttonLabel.lowercase() },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                PhotoRow(photos.map { it.first }, photoStore)
+                PhotoKindButtons { kind ->
+                    pendingKind = kind.key
+                    pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onConfirm(at, symptom.ifBlank { null }, deviceMsg.ifBlank { null }, note.ifBlank { null })
+                onConfirm(at, symptom.ifBlank { null }, deviceMsg.ifBlank { null }, note.ifBlank { null }, photos)
             }) { Text("Zapisz awarię") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } },

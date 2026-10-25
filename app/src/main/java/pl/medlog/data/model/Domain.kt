@@ -121,3 +121,20 @@ data class TimelineEntry(
     val deviceMessage: String?,
     val outcome: Outcome?,
 )
+
+/**
+ * What a photo shows. Stored as [key] in the `kind` field of PLACEMENT_PHOTO_ADDED
+ * (a free-form string in the payload, so new kinds stay backward compatible).
+ * Photos attached to PLACEMENT_APPLIED come from the label scan, i.e. [BOX].
+ */
+enum class PhotoKind(val key: String, val plLabel: String) {
+    BOX("box", "Opakowanie / etykieta"),
+    ERROR_SCREEN("error_screen", "Ekran błędu"),
+    SITE("site", "Miejsce wkłucia"),
+    OTHER("attachment", "Inne zdjęcie");
+
+    companion object {
+        /** Unknown or missing kinds (incl. the stage-2 "attachment") read as [OTHER]. */
+        fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: OTHER
+    }
+}

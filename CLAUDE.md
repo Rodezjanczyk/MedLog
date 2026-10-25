@@ -67,8 +67,8 @@ You have **no device access** here. So: put logic in pure Kotlin and unit-test i
 and in every PR say plainly which behaviour could only be compiled, not run.
 
 ## Roadmap (details in SPEC.md §13)
-3. **Warranty PDF** — `PrintedPdfDocument`, attach photos, share via `ACTION_SEND_MULTIPLE`
-   (text version in `report/WarrantyReport.kt` stays as the paste-into-email variant).
+3. **Warranty PDF** — written, not yet run on a device. Pure: `report/WarrantyClaim.kt` (model) →
+   `ReportContent.kt` (rows, text) → `PdfLayout.kt` (pages); Android: `WarrantyPdf.kt` (draw + share).
 4. **Encrypted backup** — `.medlog` = events + photos + settings blob → PBKDF2-HMAC-SHA256 (210k) +
    AES-256-GCM; import goes through the *same merge engine* the sync will use (`sync/merge/`).
 5. **Nearby sync** — Nearby Connections, `P2P_POINT_TO_POINT`, pairing by confirming a shared code;
@@ -77,7 +77,7 @@ and in every PR say plainly which behaviour could only be compiled, not run.
 6. **Polish** — site-rotation hints, editable profiles, stats.
 
 Good first tasks: `Projector`/`Payloads` unit tests (need the `org.json` test dep above); UI for the
-existing-but-unused `PLACEMENT_EDITED` event; attach photos from the failure dialog; remove unused imports.
+existing-but-unused `PLACEMENT_EDITED` event; remove unused imports.
 
 ## Conventions
 - Small, reviewable PRs. When a stage finishes, update SPEC.md §13 and the README status table.

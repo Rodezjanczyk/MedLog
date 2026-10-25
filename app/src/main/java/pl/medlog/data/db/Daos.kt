@@ -18,6 +18,9 @@ interface EventDao {
     @Query("SELECT * FROM events ORDER BY createdAt ASC, id ASC")
     suspend fun allOrdered(): List<EventEntity>
 
+    @Query("SELECT * FROM events WHERE entityType = :entityType AND entityId = :entityId ORDER BY createdAt ASC, id ASC")
+    suspend fun forEntity(entityType: String, entityId: String): List<EventEntity>
+
     @Query("SELECT COUNT(*) FROM events")
     fun observeCount(): Flow<Int>
 

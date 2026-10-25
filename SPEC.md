@@ -4,7 +4,7 @@ Aplikacja pomocnicza do obsługi pompy insulinowej i CGM (Medtronic / Guardian).
 Rejestruje wkłucia i sensory, przypomina o wymianie, generuje log do reklamacji,
 synchronizuje się między telefonem a tabletem **bez kont i bez serwera**.
 
-Status: **etapy 1–2 zrealizowane** (rdzeń offline + skanowanie etykiet działają na tablecie).
+Status: **etapy 1–2 zrealizowane** (rdzeń offline + skanowanie etykiet działają na tablecie), **etap 3 napisany** (PDF reklamacji — testy jednostkowe przechodzą, czeka na sprawdzenie na urządzeniu).
 Kolejne etapy wg §13. Instrukcja budowania i wgrywania: [`README.md`](README.md).
 
 ---
@@ -259,6 +259,20 @@ Załączniki: box_front.jpg, error_screen.jpg, site.jpg
 
 Wyjście: PDF + czysty tekst do wklejenia w e-mail + udostępnienie ze zdjęciami przez `ACTION_SEND_MULTIPLE`.
 
+**Realizacja (etap 3):**
+- `report/WarrantyClaim.kt` — czysty model: które zdarzenie kończy element (awaria > wypadło > zdjęcie planowe),
+  czas noszenia do zdarzenia, o ile krócej niż deklarowano, objaw/komunikat/uwagi, przebieg (notatki, odczyny), zdjęcia.
+- `report/ReportContent.kt` — model → wiersze „etykieta: wartość" (daty bezwzględne `RRRR-MM-DD GG:MM`, brak LOT/REF/ważności = „—"),
+  nazwy załączników (`01-opakowanie-etykieta.jpg`, `02-ekran-bledu.jpg`…) i nazwa PDF (`reklamacja-<model>-<lot>-<data>.pdf`).
+  Z tej samej treści powstaje tekst (`WarrantyReport.buildText`) i PDF — nie mogą się rozjechać.
+- `report/PdfLayout.kt` — czysty układ stron A4: zawijanie słów, łamanie stron między liniami, zdjęcia na osobnych stronach
+  w siatce 2 kolumny z podpisami, stopka „Strona X z N". Testy z atrapą pomiaru tekstu.
+- `report/WarrantyPdf.kt` — cienka warstwa Androida: `PrintedPdfDocument`, rysowanie, zdjęcia skalowane do ~150 dpi
+  z obrotem EXIF, kopiowanie zdjęć pod czytelnymi nazwami do `cache/reports/claim/`, arkusz `ACTION_SEND_MULTIPLE`
+  (PDF + zdjęcia + tekst w treści wiadomości) przez FileProvider.
+- Rodzaj zdjęcia: pole `kind` w `PLACEMENT_PHOTO_ADDED` (już istniało, wolny tekst) przyjmuje `box` / `error_screen` / `site` / `attachment`
+  — format zdarzeń bez zmian, stare wpisy `attachment` czytane jako „Inne". Zdjęcia z `PLACEMENT_APPLIED` (skan) = opakowanie.
+
 ---
 
 ## 10. Uprawnienia Androida
@@ -313,7 +327,7 @@ app/src/main/java/.../medlog/
 
 1. **Rdzeń offline** — ✅ **gotowe.** Room + dziennik zdarzeń + projektor stanu; ekrany Dziś / Historia / Szczegóły; ręczne dodanie wkłucia i sensora (bez skanu); przypomnienia (dokładne alarmy + kontrola dzienna + po restarcie, z godzinami ciszy); log reklamacyjny jako tekst + udostępnianie; tryb ciemny; UI po polsku.
 2. **Skanowanie** — ✅ **gotowe.** CameraX + ML Kit (kod GS1 + OCR, modele wbudowane, offline), parser GS1 z testami, mapa GTIN→profil, zdjęcia dowodowe (content-addressed), prefill formularza, dodawanie zdjęć na ekranie szczegółów. R8 włączone, APK ograniczony do arm64-v8a → release **~24 MB**.
-3. **Log reklamacyjny** — PDF + zdjęcia w załączniku (tekst już jest).
+3. **Log reklamacyjny** — ✅ **napisane, do sprawdzenia na urządzeniu.** PDF A4 (`PrintedPdfDocument`, bez nowych zależności) z danymi pacjenta/pompy, produktem, czasem noszenia vs deklarowany, opisem awarii, przebiegiem i zdjęciami z podpisami; udostępnianie PDF + zdjęć przez `ACTION_SEND_MULTIPLE`; tekst „do maila" z tej samej treści. Zdjęcia z rodzajem (pudełko / ekran błędu / miejsce wkłucia / inne) dodawane na ekranie szczegółów i w oknie „Zgłoś awarię". 18 nowych testów jednostkowych (model, treść, łamanie stron).
 4. **Kopia zapasowa** — szyfrowany eksport/import `.medlog` + silnik scalania.
 5. **Synchronizacja Nearby** — parowanie, protokół, wymiana zdjęć.
 6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (np. średni czas do awarii sensora), R8/minify (mniejszy APK).
@@ -331,6 +345,12 @@ app/src/main/java/.../medlog/
 - **R8/minify włączone** wcześniej niż planowano (etap 6) + `abiFilters = ["arm64-v8a"]` (oba urządzenia to arm64). Bez tego APK z modelami ML Kit ważył ~99 MB; teraz release **~24 MB**, debug ~63 MB. Jeśli kiedyś potrzebny emulator x86 — usunąć `abiFilters`.
 - Nowy typ zdarzenia `PLACEMENT_PHOTO_ADDED`; migracja Room 1→2 (kolumna `photoHashesCsv` w projekcji `placements` — event log nietknięty).
 - Ustawienia aparatu / latarki: pominięte w v1 (autofocus CameraX wystarcza).
+
+### Odstępstwa (etap 3)
+
+- Zdjęcia do reklamacji wybierane z galerii (systemowy selektor zdjęć) — bez robienia zdjęcia aparatem z poziomu okna awarii.
+- Rodzaj zdjęcia odczytywany bezpośrednio ze zdarzeń (`MedlogRepository.reportPhotos`) — projekcje i schemat Room bez zmian, bez migracji.
+- Sekcja „Reklamacje" (lista wygenerowanych zgłoszeń, §4.5) — nie w tym etapie; zgłoszenie generuje się z ekranu szczegółów.
 
 ---
 

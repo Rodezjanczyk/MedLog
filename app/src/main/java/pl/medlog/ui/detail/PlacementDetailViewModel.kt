@@ -7,8 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.medlog.data.MedlogRepository
+import pl.medlog.data.model.PhotoKind
 import pl.medlog.data.model.Placement
 import pl.medlog.data.model.TimelineEntry
+import pl.medlog.report.ReportPhoto
 import java.time.Instant
 
 class PlacementDetailViewModel(
@@ -26,8 +28,17 @@ class PlacementDetailViewModel(
         repository.markRemoved(placementId, at, note)
     }
 
-    fun reportFailure(at: Instant, symptom: String?, deviceMessage: String?, note: String?) = launch {
+    fun reportFailure(
+        at: Instant,
+        symptom: String?,
+        deviceMessage: String?,
+        note: String?,
+        photos: List<Pair<String, PhotoKind>> = emptyList(),
+    ) = launch {
         repository.markFailed(placementId, at, symptom, deviceMessage, note)
+        photos.groupBy({ it.second }, { it.first }).forEach { (kind, hashes) ->
+            repository.addPhotos(placementId, hashes, kind.key)
+        }
     }
 
     fun reportDislodged(at: Instant = Instant.now(), note: String? = null) = launch {
@@ -40,9 +51,11 @@ class PlacementDetailViewModel(
 
     fun addNote(text: String) = launch { repository.addNote(placementId, text) }
 
-    fun addPhotos(hashes: List<String>, kind: String? = null) = launch {
-        repository.addPhotos(placementId, hashes, kind)
+    fun addPhotos(hashes: List<String>, kind: PhotoKind) = launch {
+        repository.addPhotos(placementId, hashes, kind.key)
     }
+
+    suspend fun reportPhotos(): List<ReportPhoto> = repository.reportPhotos(placementId)
 
     private inline fun launch(crossinline block: suspend () -> Unit) {
         viewModelScope.launch { block() }

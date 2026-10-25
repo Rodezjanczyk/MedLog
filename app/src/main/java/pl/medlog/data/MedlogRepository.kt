@@ -12,7 +12,9 @@ import pl.medlog.data.core.Payloads
 import pl.medlog.data.core.Projector
 import pl.medlog.data.core.Ulid
 import pl.medlog.data.core.intOr
+import pl.medlog.data.core.longOr
 import pl.medlog.data.core.strOrNull
+import pl.medlog.data.core.stringList
 import pl.medlog.data.core.toDomain
 import pl.medlog.data.db.DeviceMetaEntity
 import pl.medlog.data.db.EventEntity
@@ -21,10 +23,12 @@ import pl.medlog.data.model.BodySite
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.ENTITY_PLACEMENT
 import pl.medlog.data.model.EventType
+import pl.medlog.data.model.PhotoKind
 import pl.medlog.data.model.Placement
 import pl.medlog.data.model.ProductProfile
 import pl.medlog.data.model.TimelineEntry
 import pl.medlog.data.seed.SeedProfiles
+import pl.medlog.report.ReportPhoto
 import java.security.SecureRandom
 import java.time.Instant
 
@@ -66,6 +70,22 @@ class MedlogRepository(
 
     fun profileById(id: String?): ProductProfile? =
         id?.let { pid -> _profiles.value.firstOrNull { it.id == pid } }
+
+    /**
+     * Photos of a placement with what they show, read straight from its events (the
+     * projection keeps only hashes). Scan photos on PLACEMENT_APPLIED are the box label.
+     */
+    suspend fun reportPhotos(id: String): List<ReportPhoto> =
+        events.forEntity(ENTITY_PLACEMENT, id).flatMap { e ->
+            val type = runCatching { EventType.parse(e.type) }.getOrNull()
+            val p = runCatching { Payloads.parse(e.payloadJson) }.getOrNull() ?: return@flatMap emptyList()
+            val (kind, at) = when (type) {
+                EventType.PLACEMENT_APPLIED -> PhotoKind.BOX to p.longOr("appliedAt", e.createdAt)
+                EventType.PLACEMENT_PHOTO_ADDED -> PhotoKind.fromKey(p.strOrNull("kind")) to p.longOr("at", e.createdAt)
+                else -> return@flatMap emptyList()
+            }
+            p.stringList("photoHashes").map { ReportPhoto(it, kind, Instant.ofEpochMilli(at)) }
+        }.distinctBy { it.hash }
 
     suspend fun deviceId(): String = ensureDeviceId()
 
