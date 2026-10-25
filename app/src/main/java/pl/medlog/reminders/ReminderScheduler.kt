@@ -12,6 +12,7 @@ import pl.medlog.data.model.Category
 import pl.medlog.data.settings.MedlogSettings
 import pl.medlog.data.settings.SettingsStore
 import kotlinx.coroutines.flow.first
+import pl.medlog.reminders.ReminderPlan.Slot
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -25,9 +26,11 @@ class ReminderScheduler(
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
-    private enum class Slot { WARN, DUE, OVERDUE_12, OVERDUE_24 }
-
-    suspend fun rescheduleAll() {
+    /**
+     * @param catchUpMissedDue re-show a DUE reminder whose alarm was lost (device off / app
+     *   updated). Only for those cases — elsewhere it would repeat a DUE that already fired.
+     */
+    suspend fun rescheduleAll(catchUpMissedDue: Boolean = false) {
         Notifications.ensureChannels(context)
         val settings = currentSettings()
         val active = db.projectionDao().activeNow()
@@ -38,22 +41,17 @@ class ReminderScheduler(
         val newCodes = mutableSetOf<Int>()
 
         for (p in active) {
-            for (slot in Slot.entries) {
-                val baseTime = when (slot) {
-                    Slot.WARN -> p.plannedChangeAt - p.warnBeforeHours * 3_600_000L
-                    Slot.DUE -> p.plannedChangeAt
-                    Slot.OVERDUE_12 -> p.plannedChangeAt + 12 * 3_600_000L
-                    Slot.OVERDUE_24 -> p.plannedChangeAt + 24 * 3_600_000L
-                }
-                val triggerAt = avoidQuietHours(baseTime, settings)
-                // schedule future triggers; also nudge a just-missed DUE shortly after boot
+            for (planned in ReminderPlan.forPlacement(p.plannedChangeAt, p.warnBeforeHours, now)) {
+                val triggerAt = avoidQuietHours(planned.at, settings)
+                // schedule future triggers; after boot/update also nudge a just-missed DUE
                 val effective = when {
                     triggerAt > now -> triggerAt
-                    slot == Slot.DUE && p.plannedChangeAt in (now - 36 * 3_600_000L)..now -> now + 60_000L
+                    catchUpMissedDue && planned.slot == Slot.DUE &&
+                        p.plannedChangeAt in (now - 36 * 3_600_000L)..now -> now + 60_000L
                     else -> continue
                 }
-                val code = requestCode(p.id, slot.ordinal)
-                schedule(code, effective, titleFor(p, slot), textFor(p, slot))
+                val code = requestCode(p.id, planned.slot.ordinal)
+                schedule(code, effective, titleFor(p, planned.slot), textFor(p, planned))
                 newCodes += code
             }
         }
@@ -112,18 +110,18 @@ class ReminderScheduler(
         return when (slot) {
             Slot.WARN -> "$what — zbliża się wymiana"
             Slot.DUE -> "$what — wymień teraz"
-            Slot.OVERDUE_12, Slot.OVERDUE_24 -> "$what — wymiana zaległa"
+            Slot.OVERDUE_12, Slot.OVERDUE_DAILY -> "$what — wymiana zaległa"
         }
     }
 
-    private fun textFor(p: PlacementProjection, slot: Slot): String {
+    private fun textFor(p: PlacementProjection, planned: ReminderPlan.Planned): String {
         val model = p.model.ifBlank { Category.parse(p.category).plLabel }
         val site = BodySite.parse(p.site).plLabel
-        return when (slot) {
+        return when (planned.slot) {
             Slot.WARN -> "$model, $site — planowa wymiana za ${p.warnBeforeHours} h."
             Slot.DUE -> "$model, $site — minął zaplanowany czas noszenia."
             Slot.OVERDUE_12 -> "$model, $site — 12 h po terminie wymiany."
-            Slot.OVERDUE_24 -> "$model, $site — 24 h po terminie wymiany."
+            Slot.OVERDUE_DAILY -> "$model, $site — ${planned.daysOverdue} ${if (planned.daysOverdue == 1) "dzień" else "dni"} po terminie wymiany."
         }
     }
 

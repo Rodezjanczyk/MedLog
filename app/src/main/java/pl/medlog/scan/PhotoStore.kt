@@ -2,6 +2,9 @@ package pl.medlog.scan
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
@@ -19,18 +22,50 @@ class PhotoStore(private val context: Context) {
 
     fun exists(hash: String): Boolean = fileFor(hash).exists()
 
-    /** Saves JPEG bytes, returns the sha256 hash (also the file name). */
-    fun save(jpeg: ByteArray): String {
-        val hash = sha256Hex(jpeg)
-        val f = fileFor(hash)
-        if (!f.exists()) f.writeBytes(jpeg)
-        return hash
+    /**
+     * Saves an image file's bytes (e.g. picked from the gallery), returns the sha256 hash (also
+     * the file name). Images larger than [PhotoSizing.MAX_EDGE] are re-encoded smaller, with the
+     * EXIF rotation applied (the re-encoded JPEG carries no EXIF). Blocking — call off main.
+     */
+    fun save(image: ByteArray): String {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(image, 0, image.size, bounds)
+        if (bounds.outWidth <= 0 || maxOf(bounds.outWidth, bounds.outHeight) <= PhotoSizing.MAX_EDGE) {
+            return saveBytes(image)
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = PhotoSizing.sampleSize(bounds.outWidth, bounds.outHeight)
+        }
+        val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, opts) ?: return saveBytes(image)
+        val degrees = runCatching {
+            when (ExifInterface(image.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        }.getOrDefault(0f)
+        val upright = if (degrees == 0f) decoded else Bitmap.createBitmap(
+            decoded, 0, 0, decoded.width, decoded.height, Matrix().apply { postRotate(degrees) }, true,
+        )
+        return save(upright)
     }
 
+    /** Saves a bitmap (e.g. a camera capture) as JPEG, downscaled to [PhotoSizing.MAX_EDGE]. */
     fun save(bitmap: Bitmap, quality: Int = 85): String {
+        val (w, h) = PhotoSizing.target(bitmap.width, bitmap.height)
+        val scaled = if (w == bitmap.width && h == bitmap.height) bitmap
+            else Bitmap.createScaledBitmap(bitmap, w, h, true)
         val stream = java.io.ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)
-        return save(stream.toByteArray())
+        scaled.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+        return saveBytes(stream.toByteArray())
+    }
+
+    private fun saveBytes(bytes: ByteArray): String {
+        val hash = sha256Hex(bytes)
+        val f = fileFor(hash)
+        if (!f.exists()) f.writeBytes(bytes)
+        return hash
     }
 
     fun uriFor(hash: String) = FileProvider.getUriForFile(

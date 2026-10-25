@@ -79,12 +79,15 @@ fun PlacementDetailScreen(
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
     val photoStore = rememberContainer().photoStore
     var pendingKind by rememberSaveable { mutableStateOf(PhotoKind.OTHER.key) }
+    val scope = rememberCoroutineScope()
     val pickPhoto = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        savePickedPhoto(context, uri, photoStore)?.let { vm.addPhotos(listOf(it), PhotoKind.fromKey(pendingKind)) }
+        val kind = PhotoKind.fromKey(pendingKind)
+        scope.launch {
+            savePickedPhoto(context, uri, photoStore)?.let { vm.addPhotos(listOf(it), kind) }
+        }
     }
-    val scope = rememberCoroutineScope()
     val warrantyPdf = remember { WarrantyPdf(context.applicationContext, photoStore) }
     var exporting by remember { mutableStateOf(false) }
 
@@ -231,11 +234,15 @@ private fun PhotoKindButtons(onPick: (PhotoKind) -> Unit) {
     }
 }
 
-/** Copies a picked image into the content-addressed store; returns its hash. */
-private fun savePickedPhoto(context: Context, uri: Uri?, photoStore: PhotoStore): String? {
+/** Copies a picked image into the content-addressed store (downscaled); returns its hash. */
+private suspend fun savePickedPhoto(context: Context, uri: Uri?, photoStore: PhotoStore): String? {
     if (uri == null) return null
-    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-    return photoStore.save(bytes)
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            bytes?.let { photoStore.save(it) }
+        }.getOrNull()
+    }
 }
 
 @Composable
@@ -322,11 +329,15 @@ private fun FailureDialog(
     val photoStore = rememberContainer().photoStore
     var photos by remember { mutableStateOf(listOf<Pair<String, PhotoKind>>()) }
     var pendingKind by rememberSaveable { mutableStateOf(PhotoKind.ERROR_SCREEN.key) }
+    val scope = rememberCoroutineScope()
     val pickPhoto = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        savePickedPhoto(context, uri, photoStore)?.let { hash ->
-            if (photos.none { it.first == hash }) photos = photos + (hash to PhotoKind.fromKey(pendingKind))
+        val kind = PhotoKind.fromKey(pendingKind)
+        scope.launch {
+            savePickedPhoto(context, uri, photoStore)?.let { hash ->
+                if (photos.none { it.first == hash }) photos = photos + (hash to kind)
+            }
         }
     }
     AlertDialog(

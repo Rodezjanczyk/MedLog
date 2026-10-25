@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.Placement
 import pl.medlog.ui.common.EmptyState
+import pl.medlog.ui.common.NotificationsOffBanner
 import pl.medlog.ui.common.rememberNow
 import pl.medlog.ui.format.countdownLabel
 import pl.medlog.ui.format.formatDateTime
@@ -49,6 +50,7 @@ fun TodayScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        NotificationsOffBanner()
         ActiveSlot(
             heading = "Wkłucie",
             placement = state.infusionSet,

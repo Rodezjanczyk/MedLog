@@ -15,12 +15,15 @@ class RescheduleWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val container = (applicationContext as MedlogApp).container
         container.repository.rebuild()
-        container.reminderScheduler.rescheduleAll()
+        container.reminderScheduler.rescheduleAll(
+            catchUpMissedDue = inputData.getBoolean(KEY_CATCH_UP, false),
+        )
         return Result.success()
     }
 
     companion object {
         private const val UNIQUE = "medlog-reschedule-daily"
+        private const val KEY_CATCH_UP = "catchUpMissedDue"
 
         fun enqueuePeriodic(context: Context) {
             val request = PeriodicWorkRequestBuilder<RescheduleWorker>(1, TimeUnit.DAYS)
@@ -30,9 +33,11 @@ class RescheduleWorker(context: Context, params: WorkerParameters) : CoroutineWo
             )
         }
 
-        fun enqueueOnce(context: Context) {
+        fun enqueueOnce(context: Context, catchUpMissedDue: Boolean = false) {
             WorkManager.getInstance(context).enqueue(
-                androidx.work.OneTimeWorkRequestBuilder<RescheduleWorker>().build(),
+                androidx.work.OneTimeWorkRequestBuilder<RescheduleWorker>()
+                    .setInputData(androidx.work.workDataOf(KEY_CATCH_UP to catchUpMissedDue))
+                    .build(),
             )
         }
     }

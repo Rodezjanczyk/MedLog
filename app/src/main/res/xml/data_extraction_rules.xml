@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Health data must not go to Google's cloud backup (owner decision 2026-10-25): the encrypted
+  .medlog file is the only off-device copy. Device-to-device transfer (cable / new-phone setup)
+  stays on and carries the log, its WAL, photos and DataStore files (settings, GTIN links).
+-->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="medlog.db" />
-        <include domain="file" path="photos/" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="medlog.db" />
+        <include domain="database" path="medlog.db-wal" />
+        <include domain="database" path="medlog.db-shm" />
         <include domain="file" path="photos/" />
+        <include domain="file" path="datastore/" />
     </device-transfer>
 </data-extraction-rules>

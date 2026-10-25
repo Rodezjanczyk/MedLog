@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.medlog.data.seed.SeedProfiles
 import pl.medlog.reminders.Notifications
+import pl.medlog.ui.common.NotificationsOffBanner
 import pl.medlog.ui.common.SectionCard
 import pl.medlog.ui.medlogViewModel
 
@@ -66,10 +67,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
 
         SectionCard("Przypomnienia") {
+            NotificationsOffBanner()
             HourStepper("Godziny ciszy — od", s.quietStartHour, vm::setQuietStart)
             HourStepper("Godziny ciszy — do", s.quietEndHour, vm::setQuietEnd)
             Text(
-                "Powiadomienia z okresu ciszy przesuwają się na godzinę zakończenia.",
+                "Powiadomienia z okresu ciszy przesuwają się na godzinę zakończenia. " +
+                    "Po terminie wymiany przypominam co 24 h, aż zapiszesz wymianę.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

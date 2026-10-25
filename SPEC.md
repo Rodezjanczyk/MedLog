@@ -185,9 +185,10 @@ Wzorzec testowy etykiety: [`docs/test-labels/guardian4-HG9PQLL.md`](docs/test-la
 - Dla każdego aktywnego elementu planowane są alarmy:
   - `plannedChangeAt − warnBeforeHours` — „zbliża się wymiana",
   - `plannedChangeAt` — „wymień teraz",
-  - ponaglenie co 12 h po terminie (limit np. 3×).
+  - ponaglenie 12 h po terminie, potem **co 24 h aż do zapisania wymiany** (planowane jest zawsze tylko najbliższe; po każdym przypomnieniu harmonogram liczy się od nowa — `reminders/ReminderPlan.kt`, testy).
 - `AlarmManager.setExactAndAllowWhileIdle`; kanał powiadomień o wysokim priorytecie.
-- `RECEIVE_BOOT_COMPLETED` → przeplanowanie po restarcie telefonu.
+- `RECEIVE_BOOT_COMPLETED` → przeplanowanie po restarcie telefonu (i po aktualizacji aplikacji) z „nadrobieniem" przegapionego terminu; zmiana strefy czasowej / zegara → przeplanowanie bez nadrabiania.
+- Wyłączone powiadomienia → czerwony baner na ekranie Dziś i w Ustawieniach z przejściem do ustawień systemu.
 - `WorkManager` raz dziennie jako siatka bezpieczeństwa (gdyby alarm przepadł).
 - Godziny ciszy przesuwają powiadomienie na najbliższą dozwoloną porę.
 
@@ -345,6 +346,13 @@ app/src/main/java/.../medlog/
 - **R8/minify włączone** wcześniej niż planowano (etap 6) + `abiFilters = ["arm64-v8a"]` (oba urządzenia to arm64). Bez tego APK z modelami ML Kit ważył ~99 MB; teraz release **~24 MB**, debug ~63 MB. Jeśli kiedyś potrzebny emulator x86 — usunąć `abiFilters`.
 - Nowy typ zdarzenia `PLACEMENT_PHOTO_ADDED`; migracja Room 1→2 (kolumna `photoHashesCsv` w projekcji `placements` — event log nietknięty).
 - Ustawienia aparatu / latarki: pominięte w v1 (autofocus CameraX wystarcza).
+
+### Poprawki po przeglądzie (2026-10-25)
+
+- Nauka GTIN działa: zapis wpisu ze skanu z nieznanym (lub poprawionym) kodem zapamiętuje GTIN → profil (`SeedGtins.shouldLearn`, testy). Wcześniej funkcja istniała, ale nie była wywoływana.
+- Zdjęcia zapisywane w max. 2000 px na dłuższym boku (z obrotem EXIF przy zdjęciach z galerii) zamiast pełnej rozdzielczości aparatu — mniejsza kopia i PDF (`scan/PhotoSizing.kt`, testy). Dotyczy nowych zdjęć; stare zostają.
+- Kopia w chmurze Google wyłączona (`data_extraction_rules.xml`); przenoszenie urządzenie→urządzenie obejmuje bazę (z WAL), zdjęcia i DataStore.
+- Ustawienia mają znacznik `updatedAt` (zegar „last-writer-wins" dla kopii i synchronizacji).
 
 ### Odstępstwa (etap 3)
 

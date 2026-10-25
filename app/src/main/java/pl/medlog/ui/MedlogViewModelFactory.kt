@@ -21,7 +21,7 @@ class MedlogViewModelFactory(
             TodayViewModel(container.repository)
 
         modelClass.isAssignableFrom(AddPlacementViewModel::class.java) ->
-            AddPlacementViewModel(container.repository, arg.orEmpty())
+            AddPlacementViewModel(container.repository, container.gtinStore, arg.orEmpty())
 
         modelClass.isAssignableFrom(HistoryViewModel::class.java) ->
             HistoryViewModel(container.repository)

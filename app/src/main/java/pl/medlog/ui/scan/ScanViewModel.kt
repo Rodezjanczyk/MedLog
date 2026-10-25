@@ -58,13 +58,4 @@ class ScanViewModel(
         val done = _state.value as? State.Done ?: return
         onFindings(done.findings)
     }
-
-    /** If the box had an unknown GTIN and the user later picks a profile, teach the app. */
-    fun linkGtinIfUnknown(profileId: String) {
-        val done = _state.value as? State.Done ?: return
-        val gtin = done.findings.gtin ?: return
-        if (done.findings.matchedProfileId == null) {
-            viewModelScope.launch { gtinStore.link(gtin, profileId) }
-        }
-    }
 }

@@ -18,4 +18,11 @@ object SeedGtins {
         return all[gtin]
             ?: all.entries.firstOrNull { it.key.trimStart('0') == norm }?.value
     }
+
+    /**
+     * Whether saving a placement with [chosenProfileId] for a scanned [gtin] should teach the
+     * app a new GTIN -> profile link: the code was unknown, or the user corrected the match.
+     */
+    fun shouldLearn(gtin: String?, chosenProfileId: String, learned: Map<String, String>): Boolean =
+        gtin != null && lookup(gtin, learned) != chosenProfileId
 }

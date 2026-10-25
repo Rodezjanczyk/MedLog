@@ -11,11 +11,14 @@ import pl.medlog.data.MedlogRepository
 import pl.medlog.data.model.BodySite
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.ProductProfile
+import pl.medlog.data.seed.SeedGtins
+import pl.medlog.scan.GtinStore
 import pl.medlog.scan.ScanFindings
 import java.time.Instant
 
 class AddPlacementViewModel(
     private val repository: MedlogRepository,
+    private val gtinStore: GtinStore,
     categoryArg: String,
 ) : ViewModel() {
 
@@ -33,6 +36,7 @@ class AddPlacementViewModel(
         val warnBeforeHours: Int = 12,
         val note: String = "",
         val barcodeRaw: String? = null,
+        val gtin: String? = null,
         val photoHashes: List<String> = emptyList(),
         val scanNote: String? = null,
         val saving: Boolean = false,
@@ -73,6 +77,7 @@ class AddPlacementViewModel(
                 serialNumber = f.serialNumber ?: form.serialNumber,
                 expiryDate = f.expiryDate ?: form.expiryDate,
                 barcodeRaw = f.barcodeRaw ?: form.barcodeRaw,
+                gtin = f.gtin ?: form.gtin,
                 photoHashes = (form.photoHashes + listOfNotNull(f.photoHash)).distinct(),
                 scanNote = buildScanNote(f, matched != null),
             )
@@ -113,6 +118,10 @@ class AddPlacementViewModel(
                 barcodeRaw = f.barcodeRaw,
                 photoHashes = f.photoHashes,
             )
+            // Teach the app this box: next scan of the same GTIN picks the profile by itself.
+            runCatching {
+                if (SeedGtins.shouldLearn(f.gtin, profile.id, gtinStore.learned())) gtinStore.link(f.gtin!!, profile.id)
+            }
             onDone()
         }
     }

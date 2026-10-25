@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android-12 rules (unused at minSdk 31, kept consistent): no cloud backup of health data. -->
 <full-backup-content>
-    <include domain="database" path="medlog.db" />
-    <include domain="file" path="photos/" />
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
 </full-backup-content>

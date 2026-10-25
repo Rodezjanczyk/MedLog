@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,8 @@ data class MedlogSettings(
     val reminderHour: Int = 9,        // preferred hour for non-urgent reminders
     val quietStartHour: Int = 22,
     val quietEndHour: Int = 7,
+    /** When these settings were last changed here (epoch millis, 0 = never): the LWW clock for backup/sync. */
+    val updatedAt: Long = 0L,
 )
 
 class SettingsStore(private val context: Context) {
@@ -35,6 +38,7 @@ class SettingsStore(private val context: Context) {
         val reminderHour = intPreferencesKey("reminderHour")
         val quietStart = intPreferencesKey("quietStartHour")
         val quietEnd = intPreferencesKey("quietEndHour")
+        val updatedAt = longPreferencesKey("settingsUpdatedAt")
     }
 
     val settings: Flow<MedlogSettings> = context.dataStore.data.map { p ->
@@ -45,6 +49,7 @@ class SettingsStore(private val context: Context) {
             reminderHour = p[Keys.reminderHour] ?: 9,
             quietStartHour = p[Keys.quietStart] ?: 22,
             quietEndHour = p[Keys.quietEnd] ?: 7,
+            updatedAt = p[Keys.updatedAt] ?: 0L,
         )
     }
 
@@ -57,14 +62,17 @@ class SettingsStore(private val context: Context) {
                 reminderHour = p[Keys.reminderHour] ?: 9,
                 quietStartHour = p[Keys.quietStart] ?: 22,
                 quietEndHour = p[Keys.quietEnd] ?: 7,
+                updatedAt = p[Keys.updatedAt] ?: 0L,
             )
             val next = transform(current)
+            if (next == current) return@edit
             p[Keys.name] = next.patientName
             p[Keys.pumpModel] = next.pumpModel
             p[Keys.pumpSerial] = next.pumpSerial
             p[Keys.reminderHour] = next.reminderHour
             p[Keys.quietStart] = next.quietStartHour
             p[Keys.quietEnd] = next.quietEndHour
+            p[Keys.updatedAt] = System.currentTimeMillis()
         }
     }
 }
