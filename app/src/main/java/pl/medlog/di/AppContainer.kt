@@ -11,6 +11,7 @@ import pl.medlog.scan.GtinStore
 import pl.medlog.scan.LabelScanner
 import pl.medlog.scan.PhotoStore
 import pl.medlog.scan.ScanFindings
+import pl.medlog.sync.backup.BackupManager
 
 /** Hand-rolled dependency graph. Small app, no need for a DI framework. */
 class AppContainer(context: Context) {
@@ -37,6 +38,10 @@ class AppContainer(context: Context) {
     val photoStore: PhotoStore by lazy { PhotoStore(appContext) }
     val gtinStore: GtinStore by lazy { GtinStore(appContext) }
     val labelScanner: LabelScanner by lazy { LabelScanner() }
+
+    val backupManager: BackupManager by lazy {
+        BackupManager(appContext, repository, settingsStore, gtinStore, photoStore)
+    }
 
     /** Hand-off slot: the scan screen drops findings here, the add screen picks them up. */
     val scanInbox = MutableStateFlow<ScanFindings?>(null)

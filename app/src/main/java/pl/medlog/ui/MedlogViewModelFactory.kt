@@ -7,6 +7,7 @@ import pl.medlog.ui.add.AddPlacementViewModel
 import pl.medlog.ui.detail.PlacementDetailViewModel
 import pl.medlog.ui.history.HistoryViewModel
 import pl.medlog.ui.scan.ScanViewModel
+import pl.medlog.ui.settings.BackupViewModel
 import pl.medlog.ui.settings.SettingsViewModel
 import pl.medlog.ui.today.TodayViewModel
 
@@ -40,6 +41,9 @@ class MedlogViewModelFactory(
                 repository = container.repository,
                 onFindings = { container.scanInbox.value = it },
             )
+
+        modelClass.isAssignableFrom(BackupViewModel::class.java) ->
+            BackupViewModel(container.backupManager)
 
         else -> error("Unknown ViewModel: ${modelClass.name}")
     } as T

@@ -53,6 +53,19 @@ class SettingsStore(private val context: Context) {
         )
     }
 
+    /** Replaces all settings with [s] as-is, keeping its `updatedAt` (backup import, LWW). */
+    suspend fun restore(s: MedlogSettings) {
+        context.dataStore.edit { p ->
+            p[Keys.name] = s.patientName
+            p[Keys.pumpModel] = s.pumpModel
+            p[Keys.pumpSerial] = s.pumpSerial
+            p[Keys.reminderHour] = s.reminderHour
+            p[Keys.quietStart] = s.quietStartHour
+            p[Keys.quietEnd] = s.quietEndHour
+            p[Keys.updatedAt] = s.updatedAt
+        }
+    }
+
     suspend fun update(transform: (MedlogSettings) -> MedlogSettings) {
         context.dataStore.edit { p ->
             val current = MedlogSettings(

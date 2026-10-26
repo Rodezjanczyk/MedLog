@@ -67,15 +67,18 @@ inactive), camera preview + capture + ML Kit run, minified release build launche
 **Not verified:** barcode decode from a *real* Guardian 4 box and OCR accuracy (only the GS1 parser is
 unit-tested; see `docs/test-labels/guardian4-HG9PQLL.md`), the S23 Ultra, anything not listed above.
 
+Device tests run in a separate local "tester" session that pushes reports to the `device-reports` branch:
+see `docs/device-testing.md` (protocol) and `docs/device-tests/*.md` (scenarios). Read reports from there.
+
 You have **no device access** here. So: put logic in pure Kotlin and unit-test it; keep UI edits small;
 and in every PR say plainly which behaviour could only be compiled, not run.
 
 ## Roadmap (details in SPEC.md §13)
 3. **Warranty PDF** — written, not yet run on a device. Pure: `report/WarrantyClaim.kt` (model) →
    `ReportContent.kt` (rows, text) → `PdfLayout.kt` (pages); Android: `WarrantyPdf.kt` (draw + share).
-4. **Encrypted backup** — core done (pure, tested): `sync/backup/BackupFile.kt` (format + crypto),
-   `sync/merge/MergeEngine.kt` (merge-only plan). Next: 4b = repository apply + Settings UI + SAF
-   (mockups: claude.ai design "MedLog — mockupy"). Password only, no recovery key, no "replace" mode.
+4. **Encrypted backup** — written, not yet run on a device. Pure: `sync/backup/BackupFile.kt` (format +
+   crypto), `sync/merge/MergeEngine.kt` (merge-only plan), `PhotoRefs`; Android: `BackupManager` (SAF, apply),
+   `ui/settings/BackupSection.kt` + `BackupViewModel`. Password only, no recovery key, no "replace" mode.
 5. **Nearby sync** — Nearby Connections, `P2P_POINT_TO_POINT`, pairing by confirming a shared code;
    exchange per-`deviceId` max `deviceSeq` watermarks, send missing events, then missing photo hashes.
    Permissions: `BLUETOOTH_SCAN` (neverForLocation), `ADVERTISE`, `CONNECT`, `NEARBY_WIFI_DEVICES`; no location.

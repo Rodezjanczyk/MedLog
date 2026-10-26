@@ -12,7 +12,7 @@ Pełny projekt i decyzje: [`SPEC.md`](SPEC.md).
 | 1 | Rdzeń offline: dziennik zdarzeń, ekrany Dziś / Historia / Szczegóły, dodawanie ręczne, przypomnienia, log reklamacyjny (tekst) | **gotowe** |
 | 2 | Skanowanie etykiet (ML Kit: kod kreskowy GS1 + OCR, offline), zdjęcia dowodowe, mapa GTIN→profil | **gotowe** |
 | 3 | Log reklamacyjny jako PDF + zdjęcia w załączniku | **napisane** — testy jednostkowe OK, do sprawdzenia na urządzeniu |
-| 4 | Zaszyfrowany eksport/import pliku `.medlog` | rdzeń gotowy (format + szyfrowanie + scalanie, testy); ekrany w toku |
+| 4 | Zaszyfrowany eksport/import pliku `.medlog` | **napisane** (Ustawienia → Kopia zapasowa), testy jednostkowe OK, do sprawdzenia na urządzeniu |
 | 5 | Synchronizacja Nearby (telefon ↔ tablet) | planowane |
 | 6 | Szlif: rotacja miejsc wkłucia, edycja profili, statystyki | planowane |
 

@@ -89,6 +89,25 @@ class MedlogRepository(
 
     suspend fun deviceId(): String = ensureDeviceId()
 
+    // --- backup / sync ---
+
+    suspend fun allEvents(): List<EventEntity> = events.allOrdered()
+
+    suspend fun eventIds(): Set<String> = events.allIds().toSet()
+
+    /**
+     * Adds events from another device or a backup file, unchanged (their own id, deviceId,
+     * deviceSeq). Duplicates are ignored by the primary key, so this is safe to repeat.
+     * Always rebuilds and reschedules, also for an empty list (imported settings may differ).
+     */
+    suspend fun importEvents(imported: List<EventEntity>) {
+        writeLock.withLock {
+            if (imported.isNotEmpty()) db.withTransaction { events.insertAll(imported) }
+            rebuildLocked()
+        }
+        onChanged()
+    }
+
     /** Rebuild projections + refresh profiles from the current log. Safe to call any time. */
     suspend fun rebuild() = writeLock.withLock { rebuildLocked() }
 

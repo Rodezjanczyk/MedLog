@@ -22,6 +22,16 @@ class PhotoStore(private val context: Context) {
 
     fun exists(hash: String): Boolean = fileFor(hash).exists()
 
+    /** Hashes of all stored photos. */
+    fun allHashes(): Set<String> =
+        dir.listFiles().orEmpty().mapNotNull { f -> f.name.removeSuffix(".jpg").takeIf { f.name.endsWith(".jpg") } }.toSet()
+
+    /** Adds an already-verified photo file (backup import) under its hash, unless present. */
+    fun importFile(hash: String, source: File) {
+        val target = fileFor(hash)
+        if (!target.exists()) source.copyTo(target)
+    }
+
     /**
      * Saves an image file's bytes (e.g. picked from the gallery), returns the sha256 hash (also
      * the file name). Images larger than [PhotoSizing.MAX_EDGE] are re-encoded smaller, with the

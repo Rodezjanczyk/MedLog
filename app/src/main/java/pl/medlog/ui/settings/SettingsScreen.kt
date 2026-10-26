@@ -112,10 +112,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             )
         }
 
-        SectionCard("Synchronizacja i kopia zapasowa") {
+        BackupSection()
+
+        SectionCard("Synchronizacja") {
             Text(
-                "Synchronizacja telefon ↔ tablet (Nearby) oraz zaszyfrowany eksport/import " +
-                    "pliku pojawią się w etapach 4–5.",
+                "Synchronizacja telefon ↔ tablet (Nearby) pojawi się w etapie 5. " +
+                    "Do tego czasu dane przeniesiesz kopią zapasową.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
