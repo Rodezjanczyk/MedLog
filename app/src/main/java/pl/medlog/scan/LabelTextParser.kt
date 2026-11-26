@@ -22,15 +22,13 @@ object LabelTextParser {
     private val refLoose = Regex("""\b(MMT-?\s?\d{3,4}[A-Z]?)\b""", RegexOption.IGNORE_CASE)
     private val lot = Regex("""\bLOT\s*[:\-]?\s*([A-Z0-9]{4,15})""", RegexOption.IGNORE_CASE)
     private val sn = Regex("""\bSN\s*[:\-]?\s*([A-Z0-9]{4,20})""", RegexOption.IGNORE_CASE)
-    private val gtin = Regex("""\(?01\)?\s*(\d{14})""")
+    // "(01) 00763000523794" (Guardian) or "GTIN 05705244017573" (Quick-set).
+    private val gtin = Regex("""(?:GTIN|\(?01\)?)\s*[:\-]?\s*(\d{14})""", RegexOption.IGNORE_CASE)
     private val date = Regex("""\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b""")
     private val models = listOf(
-        "Guardian 4" to "Guardian 4 Sensor",
-        "Guardian" to "Guardian Sensor (3)",
-        "Mio Advance" to "Mio Advance",
-        "Quick-set" to "Quick-set",
-        "Quick set" to "Quick-set",
-        "Mio" to "Mio",
+        "Guardian" to "Guardian 4 Sensor",
+        "Quick-set" to "MiniMed Quick-set",
+        "Quick set" to "MiniMed Quick-set",
     )
 
     fun parse(text: String): Result {

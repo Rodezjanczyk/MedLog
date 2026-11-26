@@ -104,7 +104,7 @@ class AddPlacementViewModel(
 
     private fun buildScanNote(f: ScanFindings, profileMatched: Boolean): String {
         val bits = buildList {
-            if (profileMatched) add("rozpoznano produkt po kodzie")
+            if (profileMatched) add("rozpoznano produkt")
             else if (f.gtin != null) add("kod GTIN ${f.gtin} nieznany — wybierz profil ręcznie")
             else if (f.refNumber != null) add("z etykiety: REF ${f.refNumber}")
             if (f.lot != null) add("LOT ${f.lot}")

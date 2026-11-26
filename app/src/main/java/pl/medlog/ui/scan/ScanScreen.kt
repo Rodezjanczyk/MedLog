@@ -180,7 +180,7 @@ private fun ResultPanel(
                 LabeledValue("Produkt (OCR)", findings.modelGuess)
                 LabeledValue(
                     "Profil",
-                    if (findings.matchedProfileId != null) "rozpoznany po kodzie" else "wybierz na następnym ekranie",
+                    if (findings.matchedProfileId != null) "rozpoznany" else "wybierz na następnym ekranie",
                 )
                 if (findings.photoHash != null) {
                     Text("Zdjęcie etykiety zapisane.", style = MaterialTheme.typography.bodySmall)

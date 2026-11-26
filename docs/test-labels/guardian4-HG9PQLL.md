@@ -49,3 +49,10 @@ Etykieta z woreczka sensora, LOT `HG9S7NT`. Aplikacja odczytała: GTIN `00763000
 LOT `HG9S7NT`, ważność `2027-09-03`, produkcja `2026-09-03`, REF (OCR) `MMT-7040`,
 produkt (OCR) `Guardian 4 Sensor`, profil rozpoznany po kodzie. Wszystko zgodne z etykietą.
 SN pusty — zgodnie z oczekiwaniem (brak `(21)`).
+
+## Quick-set (S23 Ultra, 2026-11-26)
+
+Etykieta MiniMed Quick-set 9 mm / 60 cm, REF `MMT-397A`, LOT `6011821`, GTIN `05705244017573`
+(nadrukowany jako „GTIN …”, nie „(01)”). Zdjęcie robione z ekranu monitora — DataMatrix się
+nie odczytał, OCR tak: LOT, produkcja `2025-02-01`, ważność `2028-01-01`, REF i nazwa poprawne.
+Profil `quickset` dopasowany po REF (`ProfileMatcher`). Nie sprawdzono jeszcze kodu z prawdziwego pudełka.

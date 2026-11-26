@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.medlog.data.MedlogRepository
-import pl.medlog.data.seed.SeedGtins
 import pl.medlog.scan.GtinStore
 import pl.medlog.scan.LabelScanner
 import pl.medlog.scan.PhotoStore
+import pl.medlog.scan.ProfileMatcher
 import pl.medlog.scan.ScanFindings
 
 class ScanViewModel(
@@ -40,10 +40,8 @@ class ScanViewModel(
                 val photoHash = runCatching { photoStore.save(bitmap) }.getOrNull()
                 val raw = runCatching { scanner.scan(bitmap) }.getOrDefault(ScanFindings())
                 val learned = runCatching { gtinStore.learned() }.getOrDefault(emptyMap())
-                val profileId = raw.gtin?.let { SeedGtins.lookup(it, learned) }
-                    ?: raw.modelGuess?.let { guess ->
-                        repository.profiles.value.firstOrNull { it.model.equals(guess, ignoreCase = true) }?.id
-                    }
+                val profileId = ProfileMatcher.match(raw.gtin, raw.refNumber, raw.modelGuess, learned)
+                    ?.takeIf { id -> repository.profiles.value.any { it.id == id } }
                 raw.copy(photoHash = photoHash, matchedProfileId = profileId)
             }
             _state.value = State.Done(findings)

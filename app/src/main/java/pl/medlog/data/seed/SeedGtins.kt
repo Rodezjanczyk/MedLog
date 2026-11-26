@@ -9,6 +9,9 @@ object SeedGtins {
     val map: Map<String, String> = mapOf(
         // Guardian 4 Sensor, REF MMT-7040 — confirmed from box (LOT HG9PQLL), 2026-09-08
         "00763000523794" to "guardian4",
+        // MiniMed Quick-set 9 mm / 60 cm, REF MMT-397A — confirmed from label (LOT 6011821), 2026-11-26.
+        // Other lengths have other GTINs; ProfileMatcher falls back to the REF for those.
+        "05705244017573" to "quickset",
     )
 
     /** GTIN-14 / GTIN-13 comparison tolerant of a leading zero. */
