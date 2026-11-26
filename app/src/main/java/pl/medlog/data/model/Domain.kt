@@ -16,16 +16,21 @@ enum class Category(val plLabel: String) {
     }
 }
 
-/** Body location. Manual pick in v1 — no rotation suggestions yet (stage 6). */
+/**
+ * Body location. New placements offer only [Sites.forCategory]; the upper/lower abdomen
+ * entries stay so that old events keep parsing.
+ */
 enum class BodySite(val plLabel: String) {
+    ABDOMEN_LEFT("Brzuch — lewa strona"),
+    ABDOMEN_RIGHT("Brzuch — prawa strona"),
     ABDOMEN_LEFT_UPPER("Brzuch — lewy górny"),
     ABDOMEN_LEFT_LOWER("Brzuch — lewy dolny"),
     ABDOMEN_RIGHT_UPPER("Brzuch — prawy górny"),
     ABDOMEN_RIGHT_LOWER("Brzuch — prawy dolny"),
     ARM_LEFT("Ramię — lewe"),
     ARM_RIGHT("Ramię — prawe"),
-    THIGH_LEFT("Udo — lewe"),
-    THIGH_RIGHT("Udo — prawe"),
+    THIGH_LEFT("Noga — lewa"),
+    THIGH_RIGHT("Noga — prawa"),
     BUTTOCK_LEFT("Pośladek — lewy"),
     BUTTOCK_RIGHT("Pośladek — prawy"),
     OTHER("Inne / nie podano");

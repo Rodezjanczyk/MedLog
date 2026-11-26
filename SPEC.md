@@ -387,3 +387,9 @@ app/src/main/java/.../medlog/
 - **Ponaglenia po terminie co 24 h aż do zapisania wymiany** (zamiast limitu 24 h).
 - Bez SQLCipher — wystarcza szyfrowanie urządzenia (FBE) + blokada ekranu + brak kopii w chmurze + szyfrowany eksport.
 - Mockupy ekranów: projekt „MedLog — mockupy” na claude.ai (Design).
+
+**Ustalone (czwarta runda, 2026-11-26) — aplikacja „pod mnie”:**
+- Produkty: tylko **MiniMed Quick-set** (wkłucie) i **Guardian 4** (sensor). Pozostałe profile usunięte z seedu; stare wpisy w dzienniku mają własny model/REF, więc nic się nie psuje.
+- Miejsca: wkłucie — noga L/P, brzuch L/P, pośladek L/P; sensor — ramię L/P (ok. 95%), czasem brzuch L/P. Stare „brzuch górny/dolny” zostają w modelu tylko do odczytu starych zdarzeń.
+- Podpowiedź miejsca (wcześniej niż etap 6, prosta): sensor — przeciwne ramię niż ostatni sensor na ramieniu; wkłucie — miejsce najdawniej używane. Zawsze można zmienić.
+- **Reklamacja tylko dla Guardian 4** (np. odpadnięty sensor). Przy wkłuciach przyciski PDF/tekstu reklamacji są ukryte; zdarzenia (awaria, wypadło, odczyn) nadal się zapisują.

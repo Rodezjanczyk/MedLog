@@ -92,7 +92,7 @@ fun AddPlacementScreen(
             DropdownField(
                 label = "Miejsce na ciele",
                 value = form.site,
-                options = BodySite.entries,
+                options = vm.sites,
                 optionLabel = BodySite::plLabel,
                 onSelect = vm::pickSite,
             )

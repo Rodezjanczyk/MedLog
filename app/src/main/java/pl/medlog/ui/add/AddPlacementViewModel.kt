@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.medlog.data.MedlogRepository
 import pl.medlog.data.model.BodySite
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.ProductProfile
+import pl.medlog.data.model.Sites
 import pl.medlog.data.seed.SeedGtins
 import pl.medlog.scan.GtinStore
 import pl.medlog.scan.ScanFindings
@@ -53,11 +55,27 @@ class AddPlacementViewModel(
     )
     val form: StateFlow<Form> = _form.asStateFlow()
 
+    /** Sites offered for this category (the owner's real ones only). */
+    val sites: List<BodySite> = Sites.forCategory(category)
+
+    private var siteTouched = false
+
+    init {
+        // Pre-select a site from history (opposite arm for a sensor, least-recently-used for a set).
+        viewModelScope.launch {
+            val history = repository.allPlacements.first()
+            if (!siteTouched) _form.update { it.copy(site = Sites.suggest(category, history)) }
+        }
+    }
+
     fun pickProfile(p: ProductProfile) = _form.update {
         it.copy(profile = p, wearHours = p.wearHours, warnBeforeHours = p.warnBeforeHours)
     }
 
-    fun pickSite(s: BodySite) = _form.update { it.copy(site = s) }
+    fun pickSite(s: BodySite) {
+        siteTouched = true
+        _form.update { it.copy(site = s) }
+    }
     fun setAppliedAt(i: Instant) = _form.update { it.copy(appliedAt = i) }
     fun setLot(v: String) = _form.update { it.copy(lot = v) }
     fun setSerial(v: String) = _form.update { it.copy(serialNumber = v) }

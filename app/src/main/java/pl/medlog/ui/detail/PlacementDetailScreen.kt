@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.medlog.data.model.Category
 import pl.medlog.data.model.EventType
 import pl.medlog.data.model.PhotoKind
 import pl.medlog.data.model.Placement
@@ -143,6 +144,8 @@ fun PlacementDetailScreen(
                 }
                 OutlinedButton(onClick = { dialog = DetailDialog.Note }) { Text("Dodaj notatkę") }
             }
+            // Warranty claims only for Guardian 4 sensors (owner decision): sets are just logged.
+            if (p.category == Category.CGM_SENSOR) {
             Button(
                 onClick = {
                     exporting = true
@@ -169,6 +172,7 @@ fun PlacementDetailScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Log jako tekst (do wklejenia w e-mail)") }
+            }
         }
 
         SectionCard("Historia") {

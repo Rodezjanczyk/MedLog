@@ -4,9 +4,10 @@ import pl.medlog.data.model.Category
 import pl.medlog.data.model.ProductProfile
 
 /**
- * Built-in defaults for a Medtronic MiniMed 780G + Guardian 4 setup.
- * REF numbers are a starting point — editable in the app; a first scan of a box
- * links its barcode (GTIN) to the right profile from then on (stage 2).
+ * Built-in defaults for the owner's setup: MiniMed 780G with Quick-set infusion sets and
+ * Guardian 4 sensors. Other products (Guardian 3, Mio, Mio Advance) were removed on purpose
+ * (owner decision, 2026-11-26). Old placements carry their own model/REF, so nothing in the
+ * log depends on these ids still being here.
  */
 object SeedProfiles {
     val defaults: List<ProductProfile> = listOf(
@@ -21,41 +22,11 @@ object SeedProfiles {
             builtIn = true,
         ),
         ProductProfile(
-            id = "guardian3",
-            category = Category.CGM_SENSOR,
-            manufacturer = "Medtronic",
-            model = "Guardian Sensor (3)",
-            refNumber = "MMT-7020",
-            wearHours = 7 * 24,
-            warnBeforeHours = 12,
-            builtIn = true,
-        ),
-        ProductProfile(
             id = "quickset",
             category = Category.INFUSION_SET,
             manufacturer = "Medtronic",
-            model = "Quick-set",
+            model = "MiniMed Quick-set",
             refNumber = "MMT-386/387/396/397",
-            wearHours = 72,
-            warnBeforeHours = 12,
-            builtIn = true,
-        ),
-        ProductProfile(
-            id = "mio-advance",
-            category = Category.INFUSION_SET,
-            manufacturer = "Medtronic",
-            model = "Mio Advance",
-            refNumber = "MMT-243/244/245/246",
-            wearHours = 72,
-            warnBeforeHours = 12,
-            builtIn = true,
-        ),
-        ProductProfile(
-            id = "mio",
-            category = Category.INFUSION_SET,
-            manufacturer = "Medtronic",
-            model = "Mio",
-            refNumber = "MMT-941/942/943/944/945/965/975",
             wearHours = 72,
             warnBeforeHours = 12,
             builtIn = true,
