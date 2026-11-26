@@ -64,8 +64,11 @@ Debug builds are `pl.medlog.debug`, release is `pl.medlog` (they install side by
 Verified on a Galaxy Tab Active5 (Android 16) by the previous session: add set/sensor, Today countdown,
 detail + failure flow, warranty text + share, alarms (scheduled, quiet-hours shift, cancelled when
 inactive), camera preview + capture + ML Kit run, minified release build launches.
-**Not verified:** barcode decode from a *real* Guardian 4 box and OCR accuracy (only the GS1 parser is
-unit-tested; see `docs/test-labels/guardian4-HG9PQLL.md`), the S23 Ultra, anything not listed above.
+Verified on the owner's **S23 Ultra (Android 17)**, 2026-11-26: Quick-set + Guardian 4 profiles, body sites and
+site suggestions, sensor "Wypadło" → warranty PDF + share sheet, no warranty buttons for sets, and a **real
+Guardian 4 label scan** (DataMatrix + OCR: GTIN, LOT HG9S7NT, expiry, production date, REF all correct, profile
+matched by GTIN; see `docs/test-labels/guardian4-HG9PQLL.md`).
+**Not verified:** Quick-set label scan, reminders on the S23, backup export/import, anything not listed above.
 
 Device tests run in a separate local "tester" session that pushes reports to the `device-reports` branch:
 see `docs/device-testing.md` (protocol) and `docs/device-tests/*.md` (scenarios). Read reports from there.

@@ -42,3 +42,10 @@ GTIN `00763000523794` → profil `guardian4` (Guardian 4 Sensor, 7 dni noszenia)
 
 Wyrażenia mają złapać: `REF MMT-7040`, `LOT HG9PQLL`, dwie daty `RRRR-MM-DD`
 (nowsza = ważność, starsza = produkcja).
+
+## Wynik na prawdziwej etykiecie (S23 Ultra, 2026-11-26)
+
+Etykieta z woreczka sensora, LOT `HG9S7NT`. Aplikacja odczytała: GTIN `00763000523794`,
+LOT `HG9S7NT`, ważność `2027-09-03`, produkcja `2026-09-03`, REF (OCR) `MMT-7040`,
+produkt (OCR) `Guardian 4 Sensor`, profil rozpoznany po kodzie. Wszystko zgodne z etykietą.
+SN pusty — zgodnie z oczekiwaniem (brak `(21)`).
