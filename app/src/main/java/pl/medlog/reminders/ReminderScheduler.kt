@@ -41,6 +41,7 @@ class ReminderScheduler(
         val newCodes = mutableSetOf<Int>()
 
         for (p in active) {
+            if (!ReminderPlan.remindsFor(Category.parse(p.category))) continue
             for (planned in ReminderPlan.forPlacement(p.plannedChangeAt, p.warnBeforeHours, now)) {
                 val triggerAt = avoidQuietHours(planned.at, settings)
                 // schedule future triggers; after boot/update also nudge a just-missed DUE

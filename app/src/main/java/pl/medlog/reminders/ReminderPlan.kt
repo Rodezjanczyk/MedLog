@@ -17,6 +17,13 @@ object ReminderPlan {
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
 
+    /**
+     * Only infusion sets get change reminders. Guardian 4 ends itself and the pump alerts,
+     * so sensor reminders would be noise (owner decision, 2026-11-26).
+     */
+    fun remindsFor(category: pl.medlog.data.model.Category): Boolean =
+        category == pl.medlog.data.model.Category.INFUSION_SET
+
     fun forPlacement(plannedChangeAt: Long, warnBeforeHours: Int, now: Long): List<Planned> {
         val days = if (now < plannedChangeAt + DAY) 1 else ((now - plannedChangeAt) / DAY + 1).toInt()
         return listOf(

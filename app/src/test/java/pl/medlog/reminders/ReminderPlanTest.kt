@@ -36,4 +36,10 @@ class ReminderPlanTest {
         val now = planned + 400 * 24 * h + 1
         assertEquals(planned + 401 * 24 * h, daily(now).at)
     }
+
+    @org.junit.Test
+    fun onlyInfusionSetsGetReminders() {
+        org.junit.Assert.assertTrue(ReminderPlan.remindsFor(pl.medlog.data.model.Category.INFUSION_SET))
+        org.junit.Assert.assertFalse(ReminderPlan.remindsFor(pl.medlog.data.model.Category.CGM_SENSOR))
+    }
 }

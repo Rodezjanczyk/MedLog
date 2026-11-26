@@ -128,19 +128,28 @@ fun AddPlacementScreen(
             )
         }
 
-        SectionCard("Przypomnienie") {
+        val reminds = pl.medlog.reminders.ReminderPlan.remindsFor(vm.category)
+        SectionCard(if (reminds) "Przypomnienie" else "Czas noszenia") {
             StepperRow(
                 label = "Czas noszenia (dni)",
                 value = form.wearHours / 24,
                 onDec = { vm.setWearHours((form.wearHours / 24 - 1).coerceAtLeast(1) * 24) },
                 onInc = { vm.setWearHours((form.wearHours / 24 + 1) * 24) },
             )
-            StepperRow(
-                label = "Ostrzeżenie przed (godz)",
-                value = form.warnBeforeHours,
-                onDec = { vm.setWarnBefore(form.warnBeforeHours - 1) },
-                onInc = { vm.setWarnBefore(form.warnBeforeHours + 1) },
-            )
+            if (reminds) {
+                StepperRow(
+                    label = "Ostrzeżenie przed (godz)",
+                    value = form.warnBeforeHours,
+                    onDec = { vm.setWarnBefore(form.warnBeforeHours - 1) },
+                    onInc = { vm.setWarnBefore(form.warnBeforeHours + 1) },
+                )
+            } else {
+                Text(
+                    "Bez powiadomień — o końcu sensora powie pompa.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         SectionCard("Notatka (opcjonalnie)") {
