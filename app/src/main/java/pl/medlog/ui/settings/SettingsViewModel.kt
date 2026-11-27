@@ -18,9 +18,10 @@ class SettingsViewModel(
     val settings: StateFlow<MedlogSettings> =
         store.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MedlogSettings())
 
-    fun setPatientName(v: String) = update { it.copy(patientName = v) }
-    fun setPumpModel(v: String) = update { it.copy(pumpModel = v) }
-    fun setPumpSerial(v: String) = update { it.copy(pumpSerial = v) }
+    /** Saved once, on "Zapisz" — typing never round-trips through DataStore (that lost letters). */
+    fun saveClaimData(name: String, model: String, serial: String) = viewModelScope.launch {
+        store.update { it.copy(patientName = name.trim(), pumpModel = model.trim(), pumpSerial = serial.trim()) }
+    }
     fun setReminderHour(v: Int) = update { it.copy(reminderHour = v.coerceIn(0, 23)) }
     fun setQuietStart(v: Int) = update { it.copy(quietStartHour = v.coerceIn(0, 23)) }
     fun setQuietEnd(v: Int) = update { it.copy(quietEndHour = v.coerceIn(0, 23)) }

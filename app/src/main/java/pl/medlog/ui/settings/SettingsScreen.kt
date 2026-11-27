@@ -17,7 +17,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Button
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,27 +47,46 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         SectionCard("Dane do reklamacji") {
-            OutlinedTextField(
-                value = s.patientName,
-                onValueChange = vm::setPatientName,
-                label = { Text("Imię i nazwisko") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = s.pumpModel,
-                onValueChange = vm::setPumpModel,
-                label = { Text("Model pompy") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = s.pumpSerial,
-                onValueChange = vm::setPumpSerial,
-                label = { Text("Numer seryjny pompy") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            var editing by rememberSaveable { mutableStateOf(false) }
+            var name by rememberSaveable { mutableStateOf("") }
+            var model by rememberSaveable { mutableStateOf("") }
+            var serial by rememberSaveable { mutableStateOf("") }
+            if (editing) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Imię i nazwisko") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = model, onValueChange = { model = it },
+                    label = { Text("Model pompy") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = serial, onValueChange = { serial = it },
+                    label = { Text("Numer seryjny pompy") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = { editing = false }, modifier = Modifier.weight(1f)) { Text("Anuluj") }
+                    Button(
+                        onClick = { vm.saveClaimData(name, model, serial); editing = false },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Zapisz") }
+                }
+            } else {
+                ClaimRow("Imię i nazwisko", s.patientName)
+                ClaimRow("Model pompy", s.pumpModel)
+                ClaimRow("Numer seryjny pompy", s.pumpSerial)
+                val empty = s.patientName.isBlank() && s.pumpSerial.isBlank()
+                OutlinedButton(
+                    onClick = {
+                        name = s.patientName; model = s.pumpModel; serial = s.pumpSerial
+                        editing = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (empty) "Wpisz dane" else "Edytuj") }
+            }
         }
 
         SectionCard("Przypomnienia") {
@@ -113,15 +136,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
 
         BackupSection()
+    }
+}
 
-        SectionCard("Synchronizacja") {
-            Text(
-                "Synchronizacja telefon ↔ tablet (Nearby) pojawi się w etapie 5. " +
-                    "Do tego czasu dane przeniesiesz kopią zapasową.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+@Composable
+private fun ClaimRow(label: String, value: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
