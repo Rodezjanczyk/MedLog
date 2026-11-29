@@ -58,6 +58,15 @@ fun AddPlacementScreen(
             return@Column
         }
 
+        val previous by vm.previous.collectAsStateWithLifecycle()
+        previous?.let { old ->
+            Text(
+                "Wymiana: obecne (${old.site.plLabel}) zapisze się jako zdjęte planowo.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         androidx.compose.material3.OutlinedButton(
             onClick = onScan,
             modifier = Modifier.fillMaxWidth(),

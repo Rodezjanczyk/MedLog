@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import pl.medlog.data.MedlogRepository
 import pl.medlog.data.model.BodySite
 import pl.medlog.data.model.Category
+import pl.medlog.data.model.Placement
 import pl.medlog.data.model.ProductProfile
 import pl.medlog.data.model.Sites
 import pl.medlog.data.seed.SeedGtins
@@ -60,9 +61,14 @@ class AddPlacementViewModel(
 
     private var siteTouched = false
 
+    /** The one currently worn in this category; saving the new one closes it (planned removal). */
+    private val _previous = MutableStateFlow<Placement?>(null)
+    val previous: StateFlow<Placement?> = _previous.asStateFlow()
+
     init {
         // Pre-select a site from history (opposite arm for a sensor, least-recently-used for a set).
         viewModelScope.launch {
+            _previous.value = repository.activePlacements.first().firstOrNull { it.category == category }
             val history = repository.allPlacements.first()
             if (!siteTouched) _form.update { it.copy(site = Sites.suggest(category, history)) }
         }
@@ -119,6 +125,13 @@ class AddPlacementViewModel(
         val profile = f.profile ?: return
         _form.update { it.copy(saving = true) }
         viewModelScope.launch {
+            // A new one replaces the old one: close every still-active placement of this category.
+            repository.activePlacements.first()
+                .filter { it.category == category }
+                .forEach { old ->
+                    val at = if (f.appliedAt.isAfter(old.appliedAt)) f.appliedAt else old.appliedAt
+                    repository.markRemoved(old.id, at, "Wymiana na nowe")
+                }
             repository.addPlacement(
                 profile = profile,
                 category = category,

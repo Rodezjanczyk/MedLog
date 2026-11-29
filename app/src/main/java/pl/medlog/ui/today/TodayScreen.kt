@@ -88,6 +88,9 @@ private fun ActiveSlot(
             }
         } else {
             PlacementCard(placement, now, onOpen)
+            androidx.compose.material3.Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                Text("Wymień na nowe")
+            }
         }
     }
 }
