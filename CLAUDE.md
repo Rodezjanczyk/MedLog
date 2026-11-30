@@ -68,7 +68,10 @@ Verified on the owner's **S23 Ultra (Android 17)**, 2026-11-26: Quick-set + Guar
 site suggestions, sensor "Wypadło" → warranty PDF + share sheet, no warranty buttons for sets, and a **real
 Guardian 4 label scan** (DataMatrix + OCR: GTIN, LOT HG9S7NT, expiry, production date, REF all correct, profile
 matched by GTIN; see `docs/test-labels/guardian4-HG9PQLL.md`).
-**Not verified:** Quick-set label scan, reminders on the S23, backup export/import, anything not listed above.
+2026-11-30 (S23, real data): "Wymień na nowe" replacement flow, set reminders present in AlarmManager after app update,
+no INTERNET in merged manifest, ML Kit OCR runs offline, backup export + re-import (preview +0, nothing changed).
+Phone↔tablet sync dropped by the owner (Settings section removed); stage 5 is not planned.
+**Not verified:** a reminder notification actually shown on the S23, Quick-set DataMatrix from a real box, anything not listed above.
 
 Device tests run in a separate local "tester" session that pushes reports to the `device-reports` branch:
 see `docs/device-testing.md` (protocol) and `docs/device-tests/*.md` (scenarios). Read reports from there.
