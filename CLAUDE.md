@@ -77,6 +77,7 @@ no INTERNET in merged manifest, ML Kit OCR runs offline, backup export + re-impo
 Phone↔tablet sync dropped by the owner (Settings section removed); stage 5 is not planned.
 2026-11-30 on the Pixel Tablet emulator (Android 14, x86_64, `-PwithX86`): "Mój sprzęt" setup, product/site filtering,
 reservoir flow, replacement, Settings, 200% font at phone size (1080×2340), minified release start.
+2026-11-30 emulator, 1.0.1: chunked backup v2 export (2.6 MB → 3 chunks) and re-import (+0), wrong-password message.
 **Not verified:** a reminder notification actually shown on the S23, Quick-set DataMatrix from a real box,
 real Android 8–12 devices, 32-bit phones, TalkBack live, label scans of the new products, anything not listed above.
 

@@ -53,7 +53,7 @@ class ReminderScheduler(
                 val effective = when {
                     triggerAt > now -> triggerAt
                     catchUpMissedDue && planned.slot == Slot.DUE &&
-                        p.plannedChangeAt in (now - 36 * 3_600_000L)..now -> now + 60_000L
+                        p.plannedChangeAt in (now - 36 * 3_600_000L)..now -> avoidQuietHours(now + 60_000L, settings)
                     else -> continue
                 }
                 val code = requestCode(p.id, planned.slot.ordinal)

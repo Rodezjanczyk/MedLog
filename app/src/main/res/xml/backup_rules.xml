@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pre-Android-12 rules (unused at minSdk 31, kept consistent): no cloud backup of health data. -->
+<!-- Android 8-11 rules (Android 12+ uses data_extraction_rules.xml): no cloud backup and no
+     device-to-device copy of health data. Moving to a new phone = the encrypted .medlog file. -->
 <full-backup-content>
     <exclude domain="root" path="." />
     <exclude domain="file" path="." />

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.material3.Button
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,13 +103,21 @@ fun SettingsScreen(onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val alarmMgr = context.getSystemService(AlarmManager::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmMgr.canScheduleExactAlarms()) {
+            // Re-read on resume: the user grants it in system settings and comes back.
+            var exactDenied by remember { mutableStateOf(false) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                exactDenied = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmMgr.canScheduleExactAlarms()
+                onPauseOrDispose { }
+            }
+            if (exactDenied) {
                 OutlinedButton(
                     onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                .setData(android.net.Uri.parse("package:${context.packageName}")),
-                        )
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                    .setData(android.net.Uri.parse("package:${context.packageName}")),
+                            )
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Zezwól na dokładne alarmy") }

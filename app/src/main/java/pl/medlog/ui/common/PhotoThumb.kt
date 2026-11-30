@@ -55,12 +55,12 @@ private fun PhotoThumb(hash: String, photoStore: PhotoStore) {
                 .clip(shape)
                 .clickable {
                     val uri = photoStore.uriFor(hash)
-                    context.startActivity(
+                    runCatching { context.startActivity(
                         Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(uri, "image/jpeg")
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         },
-                    )
+                    ) } // no image viewer on the phone: do nothing rather than crash
                 },
         )
     } else {

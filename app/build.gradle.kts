@@ -23,8 +23,8 @@ android {
         applicationId = "pl.medlog"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Real phones only: 64-bit ARM plus old 32-bit ARM phones (public version, SPEC §15.3).

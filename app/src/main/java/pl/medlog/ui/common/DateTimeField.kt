@@ -50,13 +50,15 @@ fun DateTimeField(
     }
 
     if (showDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = value.toEpochMilli())
+        // The Material date picker works in UTC midnights: hand it the LOCAL date, or a time
+        // between 00:00 and the UTC offset would preselect (and save) the previous day.
+        val state = rememberDatePickerState(initialSelectedDateMillis = PickerDates.toPickerMillis(zdt.toLocalDate()))
         DatePickerDialog(
             onDismissRequest = { showDate = false },
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { millis ->
-                        val newDate = Instant.ofEpochMilli(millis).atZone(ZoneId.of("UTC")).toLocalDate()
+                        val newDate = PickerDates.fromPickerMillis(millis)
                         onChange(newDate.atTime(zdt.toLocalTime()).atZone(zone).toInstant())
                     }
                     showDate = false
@@ -96,4 +98,13 @@ fun DateTimeField(
             }
         }
     }
+}
+
+/** Conversions for the Material date picker, which stores dates as UTC midnights. Pure — tested. */
+object PickerDates {
+    fun toPickerMillis(date: java.time.LocalDate): Long =
+        date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    fun fromPickerMillis(millis: Long): java.time.LocalDate =
+        Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
 }

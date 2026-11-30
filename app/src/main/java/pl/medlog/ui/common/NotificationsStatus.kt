@@ -36,11 +36,11 @@ fun rememberNotificationsEnabled(): Boolean {
 }
 
 fun openNotificationSettings(context: Context) {
-    context.startActivity(
+    runCatching { context.startActivity(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+    ) }
 }
 
 /** Shown when notifications are off — otherwise reminders fail silently. */
@@ -58,7 +58,7 @@ fun NotificationsOffBanner(modifier: Modifier = Modifier) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Powiadomienia są wyłączone", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Przypomnienia o wymianie wkłucia nie dotrą.",
+                "Przypomnienia o wymianie nie dotrą.",
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = { openNotificationSettings(context) }) { Text("Włącz powiadomienia") }

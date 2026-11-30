@@ -25,7 +25,7 @@ class BackupFileTest {
 
     private val password = "kopiaMedlog2026".toCharArray()
     private val photoA = "box label photo".toByteArray()
-    private val photoB = ByteArray(300_000) { (it * 31).toByte() }
+    private val photoB = ByteArray(300_000).also { java.util.Random(7).nextBytes(it) } // incompressible
     private val hashA = BackupFile.sha256Hex(photoA)
     private val hashB = BackupFile.sha256Hex(photoB)
 
@@ -136,7 +136,7 @@ class BackupFileTest {
 
     @Test
     fun newerContainerVersion_isRefusedWithClearError() {
-        val bytes = backupBytes().copyOf().also { it[6] = 2 }
+        val bytes = backupBytes().copyOf().also { it[6] = 3 }
         assertFails(BackupError.NEWER_FORMAT) { read(bytes) }
     }
 
@@ -157,4 +157,69 @@ class BackupFileTest {
         )
         assertEquals(s, read(backupBytes(contents.copy(settings = s))).contents.settings)
     }
+
+    // --- container v2: chunked encryption (memory stays ~1 chunk, see BackupFile docs) ---
+
+    private fun chunkedBytes(chunk: Int = 4096): ByteArray =
+        ByteArrayOutputStream().also { out ->
+            BackupFile.write(out, password, contents, photo = { h ->
+                when (h) { hashA -> photoA.inputStream(); hashB -> photoB.inputStream(); else -> null }
+            }, iterations = 1_000, random = SecureRandom(), chunkSize = chunk)
+        }.toByteArray()
+
+    @Test
+    fun manySmallChunks_roundTrip() {
+        val bytes = chunkedBytes(4096) // ~300 KB photo → dozens of chunks
+        assertEquals(2.toByte(), bytes[6])
+        val result = read(bytes)
+        assertEquals(events, result.contents.events)
+        assertArrayEquals(photoB, File(result.photosDir, "$hashB.jpg").readBytes())
+    }
+
+    @Test
+    fun droppedFinalChunk_fails() {
+        val bytes = chunkedBytes(4096)
+        // The final frame holds the zip's end; cutting exactly at a frame boundary must still fail.
+        val lastFrame = lastFrameStart(bytes)
+        assertFails(BackupError.WRONG_PASSWORD_OR_CORRUPT) { read(bytes.copyOf(lastFrame)) }
+    }
+
+    @Test
+    fun swappedChunks_fail() {
+        val bytes = chunkedBytes(4096)
+        val frames = frameStarts(bytes)
+        val a = frames[1]; val b = frames[2]; val c = frames[3]
+        // Frames 1 and 2 are both full-size, so swapping keeps the layout but breaks the index AAD.
+        val swapped = bytes.copyOfRange(0, a) + bytes.copyOfRange(b, c) + bytes.copyOfRange(a, b) + bytes.copyOfRange(c, bytes.size)
+        assertFails(BackupError.WRONG_PASSWORD_OR_CORRUPT) { read(swapped) }
+    }
+
+    @Test
+    fun legacyV1File_stillImports() {
+        val bytes = ByteArrayOutputStream().also { out ->
+            BackupFile.writeLegacyV1(out, password, contents, photo = { h ->
+                when (h) { hashA -> photoA.inputStream(); hashB -> photoB.inputStream(); else -> null }
+            }, iterations = 1_000)
+        }.toByteArray()
+        assertEquals(1.toByte(), bytes[6])
+        val c = read(bytes).contents
+        assertEquals(events, c.events)
+        assertEquals(contents.settings, c.settings)
+        assertEquals(setOf(hashA, hashB), c.photoHashes)
+    }
+
+    /** Offsets of v2 frames (flag byte), walking from just after the header. */
+    private fun frameStarts(bytes: ByteArray): List<Int> {
+        fun int(at: Int) = ((bytes[at].toInt() and 0xFF) shl 24) or ((bytes[at + 1].toInt() and 0xFF) shl 16) or
+            ((bytes[at + 2].toInt() and 0xFF) shl 8) or (bytes[at + 3].toInt() and 0xFF)
+        var p = 7 + 4 + int(7)
+        val starts = mutableListOf<Int>()
+        while (p < bytes.size) {
+            starts += p
+            p += 1 + 4 + int(p + 1)
+        }
+        return starts
+    }
+
+    private fun lastFrameStart(bytes: ByteArray) = frameStarts(bytes).last()
 }

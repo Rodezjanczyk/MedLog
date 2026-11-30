@@ -63,6 +63,8 @@ class BackupViewModel(private val backup: BackupManager) : ViewModel() {
                 Ui.ExportDone(backup.export(target, password))
             } catch (e: Exception) {
                 Ui.Failed("Nie udało się zapisać kopii: ${e.message ?: e.javaClass.simpleName}")
+            } catch (e: OutOfMemoryError) {
+                Ui.Failed("Za mało pamięci telefonu na kopię. Zamknij inne aplikacje i spróbuj ponownie.")
             } finally {
                 password.fill('\u0000')
             }
@@ -83,6 +85,8 @@ class BackupViewModel(private val backup: BackupManager) : ViewModel() {
                 else Ui.Failed(e.error.plMessage)
             } catch (e: Exception) {
                 Ui.Failed("Nie udało się odczytać kopii: ${e.message ?: e.javaClass.simpleName}")
+            } catch (e: OutOfMemoryError) {
+                Ui.Failed("Za mało pamięci telefonu, żeby odczytać tę kopię.")
             } finally {
                 password.fill('\u0000')
             }
@@ -97,6 +101,8 @@ class BackupViewModel(private val backup: BackupManager) : ViewModel() {
                 Ui.ImportDone(backup.applyImport(preview.prepared))
             } catch (e: Exception) {
                 Ui.Failed("Import przerwany: ${e.message ?: e.javaClass.simpleName}")
+            } catch (e: OutOfMemoryError) {
+                Ui.Failed("Import przerwany: za mało pamięci telefonu.")
             }
         }
     }

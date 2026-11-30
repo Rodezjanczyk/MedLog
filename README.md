@@ -18,6 +18,8 @@ z pudełek i raport do reklamacji (PDF). Bez kont, bez serwera, **bez internetu*
    jest w aplikacji) — inaczej telefon może wstrzymywać przypomnienia.
 
 Aktualizacja: zainstaluj nowszy plik na starszy — dane zostają. Wymagany Android 8 lub nowszy.
+Nowy telefon: dane **nie** przechodzą same (ani przez chmurę Google, ani przy przenoszeniu kablem) —
+zrób kopię w Ustawieniach → Kopia zapasowa i zaimportuj ją na nowym telefonie.
 Prywatność: [`PRIVACY.md`](PRIVACY.md).
 
 **Obsługiwany sprzęt** (wybierasz swój):

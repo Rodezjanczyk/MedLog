@@ -32,12 +32,16 @@ APKSIGNER=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner
 CERT=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 "certificate SHA-256 digest" | awk '{print $NF}')
 [ "$CERT" = "$EXPECTED_CERT" ] || { echo "Zły certyfikat APK ($CERT) — przerywam."; exit 1; }
 
+# The tag must point at a commit GitHub has: publish main first (fails if origin/main moved on).
+git push origin main
+
 WORK=$(mktemp -d)
-trap 'git worktree remove --force "$WORK" 2>/dev/null || true' EXIT
+TMP_BRANCH="apk-release-$$"
+trap 'git worktree remove --force "$WORK" 2>/dev/null || true; git branch -D "$TMP_BRANCH" >/dev/null 2>&1 || true' EXIT
 git worktree add --detach "$WORK" >/dev/null
 (
   cd "$WORK"
-  git checkout --orphan apk-new >/dev/null 2>&1
+  git checkout -q --orphan "$TMP_BRANCH"
   git rm -rfq . >/dev/null 2>&1 || true
   cp "$OLDPWD/$APK" MedLog.apk
   sha256sum MedLog.apk > MedLog.apk.sha256
