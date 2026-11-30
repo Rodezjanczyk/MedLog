@@ -120,19 +120,27 @@ class AddPlacementViewModel(
         return if (bits.isEmpty()) "nie odczytano danych z etykiety" else bits.joinToString(" · ")
     }
 
+    /** Previous sensor fell off: close it as DISLODGED (warranty path) instead of a planned removal. */
+    fun setPreviousFellOff(v: Boolean) { _previousFellOff.value = v }
+    private val _previousFellOff = MutableStateFlow(false)
+    val previousFellOff: StateFlow<Boolean> = _previousFellOff.asStateFlow()
+
+    private var saveStarted = false
+
     fun save(onDone: () -> Unit) {
+        if (saveStarted) return // double tap: the button disables only after recomposition
         val f = _form.value
         val profile = f.profile ?: return
+        saveStarted = true
         _form.update { it.copy(saving = true) }
         viewModelScope.launch {
-            // A new one replaces the old one: close every still-active placement of this category.
-            repository.activePlacements.first()
-                .filter { it.category == category }
-                .forEach { old ->
-                    val at = if (f.appliedAt.isAfter(old.appliedAt)) f.appliedAt else old.appliedAt
-                    repository.markRemoved(old.id, at, "Wymiana na nowe")
-                }
-            repository.addPlacement(
+          try {
+            // Only placements applied before the new one are replaced; a back-dated entry
+            // (a forgotten older set) must not close the one worn now.
+            val toClose = repository.activePlacements.first()
+                .filter { it.category == category && it.appliedAt.isBefore(f.appliedAt) }
+            // New one first: if the app dies in between, both stay active rather than none.
+            val newId = repository.addPlacement(
                 profile = profile,
                 category = category,
                 manufacturer = profile.manufacturer,
@@ -149,11 +157,22 @@ class AddPlacementViewModel(
                 barcodeRaw = f.barcodeRaw,
                 photoHashes = f.photoHashes,
             )
+            toClose.filter { it.id != newId }.forEach { old ->
+                if (category == Category.CGM_SENSOR && _previousFellOff.value) {
+                    repository.markDislodged(old.id, f.appliedAt, null)
+                } else {
+                    repository.markRemoved(old.id, f.appliedAt, "Wymiana na nowe")
+                }
+            }
             // Teach the app this box: next scan of the same GTIN picks the profile by itself.
             runCatching {
                 if (SeedGtins.shouldLearn(f.gtin, profile.id, gtinStore.learned())) gtinStore.link(f.gtin!!, profile.id)
             }
             onDone()
+          } catch (e: Exception) {
+            saveStarted = false
+            _form.update { it.copy(saving = false, scanNote = "Nie udało się zapisać — spróbuj ponownie.") }
+          }
         }
     }
 }

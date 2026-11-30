@@ -29,7 +29,18 @@ class PhotoStore(private val context: Context) {
     /** Adds an already-verified photo file (backup import) under its hash, unless present. */
     fun importFile(hash: String, source: File) {
         val target = fileFor(hash)
-        if (!target.exists()) source.copyTo(target)
+        if (!target.exists()) writeAtomically(target) { tmp -> source.copyTo(tmp, overwrite = true) }
+    }
+
+    /** Write to a temp file, then rename: a crash never leaves a truncated photo under its hash. */
+    private fun writeAtomically(target: File, write: (File) -> Unit) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        try {
+            write(tmp)
+            if (!tmp.renameTo(target)) throw java.io.IOException("rename failed: ${target.name}")
+        } finally {
+            tmp.delete()
+        }
     }
 
     /**
@@ -74,7 +85,7 @@ class PhotoStore(private val context: Context) {
     private fun saveBytes(bytes: ByteArray): String {
         val hash = sha256Hex(bytes)
         val f = fileFor(hash)
-        if (!f.exists()) f.writeBytes(bytes)
+        if (!f.exists()) writeAtomically(f) { tmp -> tmp.writeBytes(bytes) }
         return hash
     }
 

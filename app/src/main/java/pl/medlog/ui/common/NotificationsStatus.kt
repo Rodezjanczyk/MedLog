@@ -58,7 +58,7 @@ fun NotificationsOffBanner(modifier: Modifier = Modifier) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Powiadomienia są wyłączone", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Przypomnienia o wymianie wkłucia i sensora nie dotrą.",
+                "Przypomnienia o wymianie wkłucia nie dotrą.",
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = { openNotificationSettings(context) }) { Text("Włącz powiadomienia") }

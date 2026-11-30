@@ -12,6 +12,7 @@ import pl.medlog.data.model.Category
 import pl.medlog.data.settings.MedlogSettings
 import pl.medlog.data.settings.SettingsStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import pl.medlog.reminders.ReminderPlan.Slot
 import java.time.Instant
 import java.time.LocalTime
@@ -30,7 +31,11 @@ class ReminderScheduler(
      * @param catchUpMissedDue re-show a DUE reminder whose alarm was lost (device off / app
      *   updated). Only for those cases — elsewhere it would repeat a DUE that already fired.
      */
-    suspend fun rescheduleAll(catchUpMissedDue: Boolean = false) {
+    suspend fun rescheduleAll(catchUpMissedDue: Boolean = false) = lock.withLock {
+        rescheduleLocked(catchUpMissedDue)
+    }
+
+    private suspend fun rescheduleLocked(catchUpMissedDue: Boolean) {
         Notifications.ensureChannels(context)
         val settings = currentSettings()
         val active = db.projectionDao().activeNow()
@@ -57,6 +62,21 @@ class ReminderScheduler(
             }
         }
         state.setScheduledCodes(newCodes)
+        clearStaleNotifications(active)
+    }
+
+    /** Drop shown reminders of placements that are no longer active (e.g. after a replacement). */
+    private fun clearStaleNotifications(active: List<PlacementProjection>) {
+        val mgr = context.getSystemService(android.app.NotificationManager::class.java)
+        val live = active.flatMap { p -> Slot.entries.map { requestCode(p.id, it.ordinal) } }.toSet()
+        mgr.activeNotifications
+            .filter { it.id >= 10 && it.id !in live } // ids < 10 = test notification
+            .forEach { mgr.cancel(it.id) }
+    }
+
+    companion object {
+        /** One reschedule at a time: UI writes, fired reminders and boot can overlap. */
+        private val lock = kotlinx.coroutines.sync.Mutex()
     }
 
     fun cancelAllKnown(codes: Set<Int>) = codes.forEach { cancel(it) }

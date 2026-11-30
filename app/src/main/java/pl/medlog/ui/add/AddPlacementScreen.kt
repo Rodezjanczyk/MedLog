@@ -54,15 +54,26 @@ fun AddPlacementScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (vm.profiles.isEmpty()) {
-            Text("Brak profili dla tej kategorii. Dodaj profil w Ustawieniach.")
+            Text("Brak profili dla tej kategorii.")
             return@Column
         }
 
         val previous by vm.previous.collectAsStateWithLifecycle()
+        val fellOff by vm.previousFellOff.collectAsStateWithLifecycle()
         previous?.let { old ->
+            if (old.category == pl.medlog.data.model.Category.CGM_SENSOR) {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(checked = fellOff, onCheckedChange = vm::setPreviousFellOff)
+                    Text("Poprzedni sensor wypadł (do reklamacji)", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             Text(
-                "Wymiana: obecne (${old.site.plLabel}) zapisze się jako zdjęte planowo.",
-                style = MaterialTheme.typography.bodyMedium,
+                if (fellOff) "Wymiana: obecny (${old.site.plLabel}) zapisze się jako „wypadło”. Raport reklamacyjny zrobisz w Historii."
+                else "Wymiana: obecne (${old.site.plLabel}) zapisze się jako zdjęte planowo.",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

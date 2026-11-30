@@ -16,7 +16,7 @@ object Notifications {
         val mgr = context.getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_CHANGES,
-            "Wymiana wkłuć i sensorów",
+            "Wymiana wkłucia",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = "Przypomnienia o zbliżającej się i zaległej wymianie"

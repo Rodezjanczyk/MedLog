@@ -141,6 +141,10 @@ fun PlacementDetailScreen(
                     OutlinedButton(onClick = { dialog = DetailDialog.Failure }) { Text("Zgłoś awarię") }
                     OutlinedButton(onClick = { dialog = DetailDialog.Dislodged }) { Text("Wypadło") }
                     OutlinedButton(onClick = { dialog = DetailDialog.Reaction }) { Text("Odczyn") }
+                } else if (p.category == Category.CGM_SENSOR && p.outcome == pl.medlog.data.model.Outcome.SCHEDULED) {
+                    // Closed by "Wymień na nowe" but it actually failed: still allow the warranty path.
+                    OutlinedButton(onClick = { dialog = DetailDialog.Failure }) { Text("Zgłoś awarię") }
+                    OutlinedButton(onClick = { dialog = DetailDialog.Dislodged }) { Text("Wypadło") }
                 }
                 OutlinedButton(onClick = { dialog = DetailDialog.Note }) { Text("Dodaj notatkę") }
             }
@@ -196,6 +200,7 @@ fun PlacementDetailScreen(
             confirm = "Zapisz",
             onDismiss = { dialog = null },
             onConfirm = { at, note -> vm.reportDislodged(at, note); dialog = null },
+            initialAt = p.removedAt ?: Instant.now(),
         )
         DetailDialog.Reaction -> WhenNoteDialog(
             title = "Odczyn w miejscu wkłucia",
@@ -213,6 +218,7 @@ fun PlacementDetailScreen(
             onConfirm = { at, symptom, deviceMsg, note, photos ->
                 vm.reportFailure(at, symptom, deviceMsg, note, photos); dialog = null
             },
+            initialAt = p.removedAt ?: Instant.now(),
         )
         null -> Unit
     }
@@ -278,8 +284,9 @@ private fun WhenNoteDialog(
     extraLabel: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (Instant, String?) -> Unit,
+    initialAt: Instant = Instant.now(),
 ) {
-    var at by remember { mutableStateOf(Instant.now()) }
+    var at by remember { mutableStateOf(initialAt) }
     var note by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -324,8 +331,9 @@ private fun NoteOnlyDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
 private fun FailureDialog(
     onDismiss: () -> Unit,
     onConfirm: (Instant, String?, String?, String?, List<Pair<String, PhotoKind>>) -> Unit,
+    initialAt: Instant = Instant.now(),
 ) {
-    var at by remember { mutableStateOf(Instant.now()) }
+    var at by remember { mutableStateOf(initialAt) }
     var symptom by remember { mutableStateOf("") }
     var deviceMsg by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }

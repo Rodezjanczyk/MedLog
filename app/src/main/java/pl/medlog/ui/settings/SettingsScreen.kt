@@ -128,11 +128,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            Text(
-                "Edycja profili i własne produkty — w kolejnym etapie.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
         BackupSection()
