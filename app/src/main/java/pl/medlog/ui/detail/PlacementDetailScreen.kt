@@ -148,8 +148,8 @@ fun PlacementDetailScreen(
                 }
                 OutlinedButton(onClick = { dialog = DetailDialog.Note }) { Text("Dodaj notatkę") }
             }
-            // Warranty claims only for Guardian 4 sensors (owner decision): sets are just logged.
-            if (p.category == Category.CGM_SENSOR) {
+            // Warranty report: always for sensors; for sets/reservoirs only if turned on in "Mój sprzęt".
+            if (p.category == Category.CGM_SENSOR || settings.setWarranty) {
             Button(
                 onClick = {
                     exporting = true

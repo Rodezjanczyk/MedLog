@@ -25,8 +25,19 @@ object LabelTextParser {
     // "(01) 00763000523794" (Guardian) or "GTIN 05705244017573" (Quick-set).
     private val gtin = Regex("""(?:GTIN|\(?01\)?)\s*[:\-]?\s*(\d{14})""", RegexOption.IGNORE_CASE)
     private val date = Regex("""\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b""")
+    // First hit wins, so the more specific names come first (an Extended reservoir label says both).
     private val models = listOf(
+        "Extended Reservoir" to "Zbiornik Extended 3,0 ml",
+        "Reservoir" to "Zbiornik MiniMed 3,0 ml",
+        "Zbiornik" to "Zbiornik MiniMed 3,0 ml",
+        "Simplera" to "Simplera Sync",
+        "Instinct" to "Instinct",
         "Guardian" to "Guardian 4 Sensor",
+        "Silhouette" to "MiniMed Silhouette",
+        "Sure-T" to "MiniMed Sure-T",
+        "Sure T" to "MiniMed Sure-T",
+        "Mio Advance" to "MiniMed Mio Advance",
+        "Extended" to "MiniMed Extended",
         "Quick-set" to "MiniMed Quick-set",
         "Quick set" to "MiniMed Quick-set",
     )

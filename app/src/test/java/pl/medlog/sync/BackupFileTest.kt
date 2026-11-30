@@ -144,4 +144,17 @@ class BackupFileTest {
     fun fileName() {
         assertEquals("medlog-2026-10-25-2110.medlog", BackupFile.fileName(LocalDateTime.of(2026, 10, 25, 21, 10)))
     }
+
+    @Test
+    fun roundTrip_keepsEquipmentSettings() {
+        val s = MedlogSettings(
+            setupDone = true,
+            sensorProfileIds = setOf("simplera", "instinct"),
+            setProfileIds = setOf("mioadvance"),
+            setSites = setOf(pl.medlog.data.model.BodySite.ABDOMEN_LEFT),
+            sensorSites = setOf(pl.medlog.data.model.BodySite.ARM_RIGHT),
+            sensorReminders = true, trackReservoirs = true, setWarranty = true, updatedAt = 9_000,
+        )
+        assertEquals(s, read(backupBytes(contents.copy(settings = s))).contents.settings)
+    }
 }

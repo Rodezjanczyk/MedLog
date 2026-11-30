@@ -21,15 +21,19 @@ android {
 
     defaultConfig {
         applicationId = "pl.medlog"
-        minSdk = 31
+        minSdk = 26
         targetSdk = 36
         versionCode = 2
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Both target devices (S23 Ultra, Galaxy Tab Active5) are arm64-v8a. Filtering to
-        // it drops ~45 MB of ML Kit native libs for ABIs we never run on.
-        ndk { abiFilters += "arm64-v8a" }
+        // Real phones only: 64-bit ARM plus old 32-bit ARM phones (public version, SPEC §15.3).
+        // x86 ML Kit libs (~15 MB each) are left out; for an x86_64 emulator build with
+        // `-PwithX86` (debug testing only — never for a release APK).
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            if (project.hasProperty("withX86")) abiFilters += "x86_64"
+        }
     }
 
     signingConfigs {

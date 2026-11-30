@@ -2,6 +2,7 @@ package pl.medlog.sync.backup
 
 import org.json.JSONObject
 import pl.medlog.data.settings.MedlogSettings
+import pl.medlog.data.settings.SettingsCodec
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
@@ -251,6 +252,14 @@ object BackupFile {
         put("reminderHour", s.reminderHour)
         put("quietStartHour", s.quietStartHour)
         put("quietEndHour", s.quietEndHour)
+        put("setupDone", s.setupDone)
+        put("sensorProfileIds", SettingsCodec.joinIds(s.sensorProfileIds))
+        put("setProfileIds", SettingsCodec.joinIds(s.setProfileIds))
+        put("setSites", SettingsCodec.joinSites(s.setSites))
+        put("sensorSites", SettingsCodec.joinSites(s.sensorSites))
+        put("sensorReminders", s.sensorReminders)
+        put("setWarranty", s.setWarranty)
+        put("trackReservoirs", s.trackReservoirs)
         put("updatedAt", s.updatedAt)
     }
 
@@ -264,6 +273,14 @@ object BackupFile {
             reminderHour = o.optInt("reminderHour", d.reminderHour),
             quietStartHour = o.optInt("quietStartHour", d.quietStartHour),
             quietEndHour = o.optInt("quietEndHour", d.quietEndHour),
+            setupDone = o.optBoolean("setupDone", d.setupDone),
+            sensorProfileIds = if (o.has("sensorProfileIds")) SettingsCodec.ids(o.getString("sensorProfileIds")) else d.sensorProfileIds,
+            setProfileIds = if (o.has("setProfileIds")) SettingsCodec.ids(o.getString("setProfileIds")) else d.setProfileIds,
+            setSites = if (o.has("setSites")) SettingsCodec.sites(o.getString("setSites")) else d.setSites,
+            sensorSites = if (o.has("sensorSites")) SettingsCodec.sites(o.getString("sensorSites")) else d.sensorSites,
+            sensorReminders = o.optBoolean("sensorReminders", d.sensorReminders),
+            setWarranty = o.optBoolean("setWarranty", d.setWarranty),
+            trackReservoirs = o.optBoolean("trackReservoirs", d.trackReservoirs),
             updatedAt = o.optLong("updatedAt", 0L),
         )
     }

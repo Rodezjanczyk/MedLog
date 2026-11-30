@@ -46,7 +46,7 @@ class ReminderScheduler(
         val newCodes = mutableSetOf<Int>()
 
         for (p in active) {
-            if (!ReminderPlan.remindsFor(Category.parse(p.category))) continue
+            if (!ReminderPlan.remindsFor(Category.parse(p.category), settings.sensorReminders)) continue
             for (planned in ReminderPlan.forPlacement(p.plannedChangeAt, p.warnBeforeHours, now)) {
                 val triggerAt = avoidQuietHours(planned.at, settings)
                 // schedule future triggers; after boot/update also nudge a just-missed DUE
@@ -92,7 +92,8 @@ class ReminderScheduler(
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val canExact = alarms.canScheduleExactAlarms()
+        // Below Android 12 exact alarms need no permission.
+        val canExact = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
         if (canExact) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         } else {

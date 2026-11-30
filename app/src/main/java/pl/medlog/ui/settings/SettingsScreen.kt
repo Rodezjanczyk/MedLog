@@ -3,6 +3,7 @@ package pl.medlog.ui.settings
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,14 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import pl.medlog.data.seed.SeedProfiles
 import pl.medlog.reminders.Notifications
 import pl.medlog.ui.common.NotificationsOffBanner
 import pl.medlog.ui.common.SectionCard
 import pl.medlog.ui.medlogViewModel
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(onOpenSetup: () -> Unit, modifier: Modifier = Modifier) {
     val vm: SettingsViewModel = medlogViewModel()
     val s by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -46,6 +46,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        EquipmentCard(s, onOpenSetup)
+
         SectionCard("Dane do reklamacji") {
             var editing by rememberSaveable { mutableStateOf(false) }
             var name by rememberSaveable { mutableStateOf("") }
@@ -100,7 +102,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val alarmMgr = context.getSystemService(AlarmManager::class.java)
-            if (!alarmMgr.canScheduleExactAlarms()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmMgr.canScheduleExactAlarms()) {
                 OutlinedButton(
                     onClick = {
                         context.startActivity(
@@ -115,22 +117,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 onClick = { Notifications.show(context, 1, "Test powiadomienia", "Tak wygląda przypomnienie o wymianie.") },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Wyślij testowe powiadomienie") }
-        }
-
-        SectionCard("Profile produktów") {
-            SeedProfiles.defaults.forEach { p ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(p.model, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "${p.wearHours / 24} dni · REF ${p.refNumber}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            BatteryHelpRow()
         }
 
         BackupSection()
+
+        AboutCard()
     }
 }
 

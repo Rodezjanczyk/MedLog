@@ -58,6 +58,15 @@ fun TodayScreen(
             onAdd = { onAdd(Category.INFUSION_SET) },
             onOpen = onOpenPlacement,
         )
+        state.otherActive.firstOrNull { it.category == Category.RESERVOIR }?.let { res ->
+            Text(
+                "Zbiornik: ${res.model}, założono ${res.appliedAt.formatDateTime()}" +
+                    (res.lot?.let { " · LOT $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { onOpenPlacement(res.id) },
+            )
+        }
         ActiveSlot(
             heading = "Sensor",
             placement = state.sensor,

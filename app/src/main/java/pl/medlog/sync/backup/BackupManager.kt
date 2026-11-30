@@ -100,7 +100,9 @@ class BackupManager(
     }
 
     private fun appVersionCode(): Int =
-        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+        androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(
+            context.packageManager.getPackageInfo(context.packageName, 0),
+        ).toInt()
 
     private class CountingStream(out: OutputStream) : FilterOutputStream(out) {
         var count = 0L

@@ -22,7 +22,7 @@ class MedlogViewModelFactory(
             TodayViewModel(container.repository)
 
         modelClass.isAssignableFrom(AddPlacementViewModel::class.java) ->
-            AddPlacementViewModel(container.repository, container.gtinStore, arg.orEmpty())
+            AddPlacementViewModel(container.repository, container.gtinStore, container.settingsStore, arg.orEmpty())
 
         modelClass.isAssignableFrom(HistoryViewModel::class.java) ->
             HistoryViewModel(container.repository)
@@ -41,6 +41,9 @@ class MedlogViewModelFactory(
                 repository = container.repository,
                 onFindings = { container.scanInbox.value = it },
             )
+
+        modelClass.isAssignableFrom(pl.medlog.ui.setup.SetupViewModel::class.java) ->
+            pl.medlog.ui.setup.SetupViewModel(container.settingsStore, container.reminderScheduler)
 
         modelClass.isAssignableFrom(BackupViewModel::class.java) ->
             BackupViewModel(container.backupManager)

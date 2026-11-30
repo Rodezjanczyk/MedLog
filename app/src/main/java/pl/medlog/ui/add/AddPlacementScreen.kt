@@ -36,6 +36,7 @@ fun AddPlacementScreen(
 ) {
     val vm: AddPlacementViewModel = medlogViewModel(categoryArg)
     val form by vm.form.collectAsStateWithLifecycle()
+    val opts by vm.options.collectAsStateWithLifecycle()
     val container = rememberContainer()
     val scan by container.scanInbox.collectAsStateWithLifecycle()
 
@@ -53,7 +54,8 @@ fun AddPlacementScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (vm.profiles.isEmpty()) {
+        if (!opts.loaded) return@Column
+        if (opts.profiles.isEmpty()) {
             Text("Brak profili dla tej kategorii.")
             return@Column
         }
@@ -93,15 +95,15 @@ fun AddPlacementScreen(
 
         SectionCard("Produkt") {
             DropdownField(
-                label = "Profil",
-                value = form.profile ?: vm.profiles.first(),
-                options = vm.profiles,
+                label = "Produkt",
+                value = form.profile ?: opts.profiles.first(),
+                options = opts.profiles,
                 optionLabel = ProductProfile::displayName,
                 onSelect = vm::pickProfile,
             )
             form.profile?.let { p ->
                 Text(
-                    "${p.manufacturer} · REF ${p.refNumber} · nosić ${p.wearHours / 24} dni",
+                    listOfNotNull(p.manufacturer, p.refNumber.takeIf { it.isNotBlank() }?.let { "REF $it" }, "nosić ${p.wearHours / 24} dni").joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -112,7 +114,7 @@ fun AddPlacementScreen(
             DropdownField(
                 label = "Miejsce na ciele",
                 value = form.site,
-                options = vm.sites,
+                options = opts.sites,
                 optionLabel = BodySite::plLabel,
                 onSelect = vm::pickSite,
             )
@@ -148,7 +150,36 @@ fun AddPlacementScreen(
             )
         }
 
-        val reminds = pl.medlog.reminders.ReminderPlan.remindsFor(vm.category)
+        if (opts.trackReservoirs) {
+            SectionCard("Zbiornik") {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(checked = form.withReservoir, onCheckedChange = vm::setWithReservoir)
+                    Text("Wymieniłem też zbiornik", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (form.withReservoir) {
+                    val res = pl.medlog.data.seed.SeedProfiles.byId[pl.medlog.data.seed.SeedProfiles.reservoirFor(form.profile?.id)]
+                    res?.let {
+                        Text(
+                            "${it.model} · REF ${it.refNumber}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = form.reservoirLot,
+                        onValueChange = vm::setReservoirLot,
+                        label = { Text("LOT zbiornika (opcjonalnie)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        val reminds = opts.reminds
         SectionCard(if (reminds) "Przypomnienie" else "Czas noszenia") {
             StepperRow(
                 label = "Czas noszenia (dni)",
@@ -165,7 +196,7 @@ fun AddPlacementScreen(
                 )
             } else {
                 Text(
-                    "Bez powiadomień — o końcu sensora powie pompa.",
+                    "Bez powiadomień — o końcu sensora powie pompa. Włączysz je w Ustawieniach → Mój sprzęt.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -198,7 +229,7 @@ private fun StepperRow(label: String, value: Int, onDec: () -> Unit, onInc: () -
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         androidx.compose.foundation.layout.Row(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -41,5 +41,10 @@ class ReminderPlanTest {
     fun onlyInfusionSetsGetReminders() {
         org.junit.Assert.assertTrue(ReminderPlan.remindsFor(pl.medlog.data.model.Category.INFUSION_SET))
         org.junit.Assert.assertFalse(ReminderPlan.remindsFor(pl.medlog.data.model.Category.CGM_SENSOR))
+        org.junit.Assert.assertFalse(ReminderPlan.remindsFor(pl.medlog.data.model.Category.RESERVOIR, sensorReminders = true))
+    }
+
+    @Test fun sensorRemindersWhenTurnedOn() {
+        org.junit.Assert.assertTrue(ReminderPlan.remindsFor(pl.medlog.data.model.Category.CGM_SENSOR, sensorReminders = true))
     }
 }
