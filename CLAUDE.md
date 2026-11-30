@@ -90,7 +90,7 @@ and in every PR say plainly which behaviour could only be compiled, not run.
 Stages 1–4 and 7 (public 780G version) are done; 5 (Nearby sync) is dropped. Open:
 - REF/GTIN for Simplera Sync, Instinct, Silhouette, Sure-T, Mio Advance, Extended: add to `SeedProfiles` /
   `SeedGtins` / `ProfileMatcher.byRef` when users send labels (only confirmed values — never guess a REF).
-- First public release needs the owner's signing key + repo secrets (see README "Wydanie nowej wersji").
+- Releases: `scripts/release.sh` on `main` (key only in local `keystore/`, pinned cert fingerprint, APK on the `apk` branch).
 - `strings.xml` extraction (Polish only today); stats; `PLACEMENT_EDITED` UI.
 
 ## Conventions
@@ -98,4 +98,4 @@ Stages 1–4 and 7 (public 780G version) are done; 5 (Nearby sync) is dropped. O
 - Prefer boring and few dependencies. Ask in the PR/issue before adding one.
 - Out of scope (don't build): dose/bolus calculation, Carelink/pump integration, cloud accounts.
 - Never commit anything under `keystore/` (git-ignored): the signing key is what lets every user's phone
-  accept app updates. CI gets it only from repo secrets in `release.yml`.
+  accept app updates. It is never uploaded anywhere (no CI secrets); releases are signed locally.

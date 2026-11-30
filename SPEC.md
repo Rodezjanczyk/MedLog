@@ -533,8 +533,10 @@ w Polsce; komu użytkownik wysyła reklamację — nie nasza sprawa (raport jest
   `strings.xml` — **odłożone** (tylko polski).
 - **7d ✅** Zastrzeżenie przy pierwszym uruchomieniu (akceptacja) i w „O aplikacji”; `LICENSE` (MIT); `PRIVACY.md`.
   Wniosek do URPL o klasyfikację — decyzja właściciela, nie wysłany.
-- **7e ✅** `.github/workflows/release.yml`: tag `v*` → testy → podpisany APK + SHA-256 → GitHub Release.
-  Bez sekretów z kluczem workflow się zatrzymuje (nie publikujemy APK podpisanego kluczem debug). `versionName 1.0.0`.
+- **7e ✅** (zmienione 2026-11-30) `scripts/release.sh`: klucz tylko na komputerze właściciela, podpis lokalnie,
+  sprawdzenie odcisku certyfikatu, APK na gałęzi `apk` (jeden commit z najnowszym plikiem), tag `vX.Y.Z`.
+  Bez sekretów na GitHubie. Wcześniejszy `release.yml` (sekrety w GitHub Actions) usunięty.
+  `versionName 1.0.0`.
 
 Sprawdzone na emulatorze Pixel Tablet (Android 14, x86_64): kreator, filtrowanie produktów i miejsc, zbiornik,
 wymiana (stare wkłucie i zbiornik zamknięte, kolejne miejsce podpowiedziane), Ustawienia, 200% czcionki na wymiarach

@@ -10,8 +10,8 @@ z pudełek i raport do reklamacji (PDF). Bez kont, bez serwera, **bez internetu*
 
 ## Instalacja (dla użytkowników)
 
-1. Wejdź w [Releases](https://github.com/Rodezjanczyk/MedLog/releases) i pobierz na telefon najnowszy
-   plik `MedLog-….apk`.
+1. Pobierz na telefon plik **[MedLog.apk](https://github.com/Rodezjanczyk/MedLog/raw/apk/MedLog.apk)**
+   (zawsze najnowsza wersja; suma SHA-256 obok, na gałęzi `apk`).
 2. Otwórz go. Android zapyta o zgodę na instalację z tego źródła — zezwól.
 3. Przy pierwszym uruchomieniu wybierz swój sprzęt („Mój sprzęt”). Zmienisz go później w Ustawieniach.
 4. Ustawienia → Przypomnienia: ustaw baterię MedLog na **„Bez ograniczeń”** (instrukcja dla Twojej marki
@@ -46,16 +46,11 @@ Jeśli masz pudełko, zgłoś w Issues zdjęcie etykiety (bez danych osobowych).
 
 ## Wydanie nowej wersji (dla autora)
 
-Jednorazowo:
-1. Utwórz klucz podpisu (instrukcja: [`keystore/README.md`](keystore/README.md)) i **zrób jego kopię** —
-   bez niego nie wydasz aktualizacji, którą użytkownicy zainstalują na starszą wersję.
-2. W GitHub → Settings → Secrets and variables → Actions dodaj: `MEDLOG_KEYSTORE_BASE64`
-   (zawartość `base64 -w0 keystore/medlog-release.jks`), `MEDLOG_KEYSTORE_PASSWORD`, `MEDLOG_KEY_ALIAS`
-   (`medlog`), `MEDLOG_KEY_PASSWORD`.
-
-Każde wydanie: podbij `versionCode` i `versionName` w `app/build.gradle.kts`, potem
-`git tag v1.0.0 && git push origin v1.0.0`. Workflow `release.yml` uruchomi testy, zbuduje podpisany APK
-i opublikuje go w Releases (z sumą SHA-256). Bez sekretów workflow celowo się zatrzyma.
+Klucz podpisu jest **tylko na komputerze autora** (`keystore/`, poza gitem) — nie ma go na GitHubie.
+Wydanie: podbij `versionCode` i `versionName` w `app/build.gradle.kts`, zatwierdź na `main` i uruchom
+`./scripts/release.sh`. Skrypt uruchamia testy, buduje i podpisuje APK, sprawdza odcisk certyfikatu,
+wrzuca plik na gałąź `apk` (zawsze jeden commit z najnowszym APK) i taguje wersję (`v1.0.0` itd.).
+Utrata klucza = użytkownicy nie zainstalują aktualizacji na starszą wersję — trzymaj kopię poza komputerem.
 
 ## Budowanie
 
