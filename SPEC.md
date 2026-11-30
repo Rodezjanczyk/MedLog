@@ -336,7 +336,7 @@ app/src/main/java/.../medlog/
    - Uwaga: GCM przy odszyfrowaniu buforuje dane w pamięci — przy ~40 MB to OK; przy znacznie większych kopiach rozważyć podział na porcje.
 5. ~~**Synchronizacja Nearby**~~ — **porzucone** (decyzja właściciela, 2026-11-27). Dane między telefonami przenosi kopia `.medlog`.
 6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (np. średni czas do awarii sensora), R8/minify (mniejszy APK).
-7. **Wersja publiczna dla użytkowników 780G w Polsce** — plan w §15 (etapy 7a–7e).
+7. **Wersja publiczna dla użytkowników 780G w Polsce** — ✅ **gotowe** (2026-11-30), szczegóły i odstępstwa w §15.7. Do zrobienia przez właściciela: klucz podpisu + sekrety, pierwszy tag.
 
 ### Odstępstwa od pierwotnego planu (etap 1)
 
@@ -513,3 +513,31 @@ Otwarte:
 professional.minimed.com (Simplera Sync 6 dni + 24 h); FDA K210714 (zbiornik Extended MMT-342, 3 → 7 dni);
 android-developers.googleblog.com (aplikacje adaptacyjne, Android 16/17); support.google.com/googleplay (target API);
 gov.pl/web/urpl (klasyfikacja MDR).
+
+### 15.7 Stan realizacji (2026-11-30)
+
+Decyzje właściciela (2026-11-30): REF/GTIN brakujących produktów dostaniemy od użytkowników; Instinct jest dostępny
+w Polsce; komu użytkownik wysyła reklamację — nie nasza sprawa (raport jest ogólny); dystrybucja: **APK na GitHubie**.
+
+- **7a ✅** Katalog (`SeedProfiles`): 3 sensory, 5 wkłuć, 2 zbiorniki; nieznane REF puste → dopasowanie po nazwie
+  (`ProfileMatcher`, `LabelTextParser`). Kreator `ui/setup/` (zastrzeżenie → sensory → wkłucia → miejsca), ustawienia
+  w `MedlogSettings` (DataStore + kopia `.medlog`, stare pliki bez nowych pól → wartości domyślne).
+  Wartości domyślne = konfiguracja pierwotnego właściciela, a instalacja z danymi pomija kreator — u niego nic się nie zmienia.
+  Opcje: przypomnienia dla sensora (domyślnie wył.), reklamacje wkłuć (wył.), zbiorniki (wył.).
+- **7b ✅** Zbiornik jako osobny wpis `RESERVOIR` (bez przypomnień, bez miejsca na ciele), zapis razem z wkłuciem,
+  zamyka poprzedni zbiornik; linia „Zbiornik: …” na ekranie Dziś. Extended → MMT-342, reszta → MMT-332A.
+- **7c ✅** `minSdk 26`; ABI `arm64-v8a` + `armeabi-v7a` (release ~32 MB; `-PwithX86` tylko do emulatora);
+  `SCHEDULE_EXACT_ALARM` dla Androida 12; lint `NewApi` czysty. Tablety: `NavigationRail` od 600 dp i treść max 720 dp.
+  Duża czcionka: sprawdzone 200% na 1080×2340 — poprawione steppery (etykieta nad przyciskami) i wiersze.
+  Wiersze z checkboxem/przełącznikiem = cały wiersz klikalny, min. 48 dp, rola dla TalkBacka. Ekran baterii per marka.
+  `strings.xml` — **odłożone** (tylko polski).
+- **7d ✅** Zastrzeżenie przy pierwszym uruchomieniu (akceptacja) i w „O aplikacji”; `LICENSE` (MIT); `PRIVACY.md`.
+  Wniosek do URPL o klasyfikację — decyzja właściciela, nie wysłany.
+- **7e ✅** `.github/workflows/release.yml`: tag `v*` → testy → podpisany APK + SHA-256 → GitHub Release.
+  Bez sekretów z kluczem workflow się zatrzymuje (nie publikujemy APK podpisanego kluczem debug). `versionName 1.0.0`.
+
+Sprawdzone na emulatorze Pixel Tablet (Android 14, x86_64): kreator, filtrowanie produktów i miejsc, zbiornik,
+wymiana (stare wkłucie i zbiornik zamknięte, kolejne miejsce podpowiedziane), Ustawienia, 200% czcionki na wymiarach
+telefonu, release po R8 (kreator → Dziś bez błędów).
+**Niesprawdzone:** prawdziwy Android 8–11 (brak obrazu emulatora), Android 12 z prośbą o dokładne alarmy,
+telefony 32-bit, skan etykiet nowych produktów, TalkBack na żywo.

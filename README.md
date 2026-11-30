@@ -1,23 +1,61 @@
 # MedLog
 
-Aplikacja Android do prowadzenia dziennika wkłuć i sensorów CGM (Medtronic MiniMed 780G + Guardian 4):
-skanowanie etykiet, przypomnienia o wymianie, log do reklamacji, synchronizacja telefon ↔ tablet.
+Darmowa aplikacja na Androida dla osób z pompą **Medtronic MiniMed 780G**: dziennik wymian
+wkłuć, sensorów CGM i (opcjonalnie) zbiorników, przypomnienia o wymianie wkłucia, skanowanie etykiet
+z pudełek i raport do reklamacji (PDF). Bez kont, bez serwera, **bez internetu** — dane zostają na telefonie.
 
-Pełny projekt i decyzje: [`SPEC.md`](SPEC.md).
+> **To nie jest wyrób medyczny.** MedLog nie liczy dawek, nie podpowiada leczenia i nie zastępuje
+> pompy, jej alarmów ani lekarza. Korzystasz na własną odpowiedzialność, bez gwarancji (licencja MIT).
+> Aplikacja niezależna — niezwiązana z Medtronic, MiniMed ani Abbott.
+
+## Instalacja (dla użytkowników)
+
+1. Wejdź w [Releases](https://github.com/Rodezjanczyk/MedLog/releases) i pobierz na telefon najnowszy
+   plik `MedLog-….apk`.
+2. Otwórz go. Android zapyta o zgodę na instalację z tego źródła — zezwól.
+3. Przy pierwszym uruchomieniu wybierz swój sprzęt („Mój sprzęt”). Zmienisz go później w Ustawieniach.
+4. Ustawienia → Przypomnienia: ustaw baterię MedLog na **„Bez ograniczeń”** (instrukcja dla Twojej marki
+   jest w aplikacji) — inaczej telefon może wstrzymywać przypomnienia.
+
+Aktualizacja: zainstaluj nowszy plik na starszy — dane zostają. Wymagany Android 8 lub nowszy.
+Prywatność: [`PRIVACY.md`](PRIVACY.md).
+
+**Obsługiwany sprzęt** (wybierasz swój):
+
+| | Produkty |
+|---|---|
+| Pompa | MiniMed 780G |
+| Sensory | Guardian 4 (7 dni), Simplera Sync (6 dni + 24 h), Instinct (15 dni) |
+| Wkłucia | Quick-set, Silhouette, Sure-T, Mio Advance (3 dni), Extended (7 dni) |
+| Zbiorniki (opcja) | MMT-332A 3,0 ml, Extended MMT-342 3,0 ml |
+
+Brakuje kodów REF/GTIN części produktów — rozpoznawanie działa wtedy po nazwie z etykiety.
+Jeśli masz pudełko, zgłoś w Issues zdjęcie etykiety (bez danych osobowych).
 
 ## Stan
 
 | Etap | Zakres | Status |
 |---|---|---|
-| 1 | Rdzeń offline: dziennik zdarzeń, ekrany Dziś / Historia / Szczegóły, dodawanie ręczne, przypomnienia, log reklamacyjny (tekst) | **gotowe** |
-| 2 | Skanowanie etykiet (ML Kit: kod kreskowy GS1 + OCR, offline), zdjęcia dowodowe, mapa GTIN→profil | **gotowe** |
-| 3 | Log reklamacyjny jako PDF + zdjęcia w załączniku | **napisane** — testy jednostkowe OK, do sprawdzenia na urządzeniu |
-| 4 | Zaszyfrowany eksport/import pliku `.medlog` | **napisane** (Ustawienia → Kopia zapasowa), testy jednostkowe OK, do sprawdzenia na urządzeniu |
-| 5 | Synchronizacja Nearby (telefon ↔ tablet) | planowane |
-| 6 | Szlif: rotacja miejsc wkłucia, edycja profili, statystyki | planowane |
+| 1 | Rdzeń offline: dziennik zdarzeń, ekrany Dziś / Historia / Szczegóły, przypomnienia | **gotowe** |
+| 2 | Skanowanie etykiet (ML Kit offline: kod GS1 + OCR), zdjęcia, mapa GTIN→produkt | **gotowe** |
+| 3 | Raport reklamacyjny PDF + zdjęcia | **gotowe** (sprawdzone na S23 Ultra) |
+| 4 | Zaszyfrowana kopia `.medlog` (eksport/import) | **gotowe** (sprawdzone na S23 Ultra) |
+| 5 | Synchronizacja Nearby | **porzucone** — dane przenosi kopia `.medlog` |
+| 6 | Szlif: rotacja miejsc, statystyki | częściowo (podpowiedź miejsca) |
+| 7 | Wersja publiczna 780G: „Mój sprzęt”, zbiorniki, Android 8+, duża czcionka, tablety, wydania APK | **gotowe** — patrz SPEC §15 |
 
-Release APK jest ograniczony do **arm64-v8a** (S23 Ultra + Tab Active5). Emulator x86 wymaga
-usunięcia `abiFilters` z `app/build.gradle.kts`.
+## Wydanie nowej wersji (dla autora)
+
+Jednorazowo:
+1. Utwórz klucz podpisu (instrukcja: [`keystore/README.md`](keystore/README.md)) i **zrób jego kopię** —
+   bez niego nie wydasz aktualizacji, którą użytkownicy zainstalują na starszą wersję.
+2. W GitHub → Settings → Secrets and variables → Actions dodaj: `MEDLOG_KEYSTORE_BASE64`
+   (zawartość `base64 -w0 keystore/medlog-release.jks`), `MEDLOG_KEYSTORE_PASSWORD`, `MEDLOG_KEY_ALIAS`
+   (`medlog`), `MEDLOG_KEY_PASSWORD`.
+
+Każde wydanie: podbij `versionCode` i `versionName` w `app/build.gradle.kts`, potem
+`git tag v1.0.0 && git push origin v1.0.0`. Workflow `release.yml` uruchomi testy, zbuduje podpisany APK
+i opublikuje go w Releases (z sumą SHA-256). Bez sekretów workflow celowo się zatrzyma.
 
 ## Budowanie
 
@@ -65,7 +103,7 @@ baterii, awaria systemu) — nie polegaj na nich jako jedynym zabezpieczeniu.
 
 ## Architektura (skrót)
 
-- **Kotlin + Jetpack Compose**, `minSdk 31`, `compileSdk 36`, ręczny DI (`AppContainer`).
+- **Kotlin + Jetpack Compose**, `minSdk 26` (Android 8), `compileSdk 36`, ręczny DI (`AppContainer`).
 - **Event sourcing**: tabela `events` (append-only) to jedyne źródło prawdy; tabele
   `placements` / `placement_events` są odtwarzane przez „złożenie" dziennika
   (`data/core/Projector.kt`). Ten sam silnik obsłuży scalanie przy synchronizacji i imporcie.

@@ -1,9 +1,9 @@
 # CLAUDE.md — MedLog
 
-Android app (Kotlin + Jetpack Compose) for a Medtronic MiniMed 780G + Guardian 4 user: logs
-infusion sets and CGM sensors, scans box labels, reminds about changes, produces a warranty-claim
-log, and (planned) syncs phone ↔ tablet with no accounts and no server. Personal, sideloaded app —
-not a medical device, **no dosing logic, ever**.
+Android app (Kotlin + Jetpack Compose) for **MiniMed 780G users in Poland** (free APK on GitHub Releases,
+"use at your own risk"): logs infusion sets, CGM sensors and optional reservoirs, scans box labels, reminds
+about set changes, produces a warranty-claim report. No accounts, no server, no internet.
+Not a medical device — **no dosing logic, ever**.
 
 Read first: [`SPEC.md`](SPEC.md) (design + decisions, §13 = staged plan, kept up to date) and
 [`README.md`](README.md) (status table, build). This file = what you need to *work* in the repo.
@@ -27,8 +27,8 @@ Debug builds are `pl.medlog.debug`, release is `pl.medlog` (they install side by
   The Compose compiler plugin must match that Kotlin version (`kotlin = "2.2.10"` in `libs.versions.toml`).
 - **KSP must be 2.3.x** (decoupled from Kotlin). Older KSP fails with a `kotlin.sourceSets` error.
 - `material-icons-core` only. `material3` does not pull icons in transitively; `-extended` costs ~22 MB.
-- `ndk.abiFilters = arm64-v8a` on purpose (both target devices) — cuts ~45 MB of ML Kit libs.
-  Remove only if an x86 emulator is needed.
+- `ndk.abiFilters = arm64-v8a + armeabi-v7a` (real phones; release ~32 MB). x86 ML Kit libs are left out;
+  for the x86_64 emulator build with `-PwithX86` (debug only, never a release). `minSdk 26` — keep lint `NewApi` clean.
 - Material3 1.4 API: `ExposedDropdownMenuAnchorType`, `LinearProgressIndicator(progress = { })`.
   CameraX 1.4.1: `OnImageCapturedCallback.onCaptureSuccess`.
 - No `kotlinx.serialization`: event payloads are hand-built with `org.json` (`data/core/Payloads.kt`).
@@ -47,11 +47,15 @@ Debug builds are `pl.medlog.debug`, release is `pl.medlog` (they install side by
     `onChanged` → reminders reschedule). Don't use `@Transaction` default methods in DAOs.
   - Schema change to projection tables ⇒ a Room `Migration`. **Never** `fallbackToDestructiveMigration`
     (it would drop `events` / `device_meta` = the user's data).
-- Settings live in DataStore, **outside** the log (will ride along in backup/sync as a timestamped LWW blob).
+- Settings live in DataStore, **outside** the log, and ride along in the `.medlog` backup as a timestamped LWW blob.
+  They include the user's equipment ("Mój sprzęt": chosen profiles, body sites, options). New fields must get
+  defaults in `MedlogSettings` **and** in `BackupFile.parseSettings` (old backup files lack them). Defaults = the
+  original owner's setup; installs that already have data skip the first-run setup.
 - Manual DI: `di/AppContainer.kt`; ViewModels via `ui/MedlogViewModelFactory.kt`.
 - Photos: content-addressed `filesDir/photos/<sha256>.jpg`; events carry only hashes; no photos table.
 - Reminders: `ReminderScheduler.rescheduleAll()` cancels all stored request codes, then schedules
-  WARN / DUE / OVERDUE+12h / next daily overdue nudge per **active** placement (`ReminderPlan`, pure);
+  WARN / DUE / OVERDUE+12h / next daily overdue nudge per **active** placement that `ReminderPlan.remindsFor`
+  allows (sets always; sensors only if the user turned it on; reservoirs never) (`ReminderPlan`, pure);
   times inside quiet hours shift to the end of quiet hours. Each fired reminder reschedules.
   Boot/package-replaced → `BootReceiver` → `RescheduleWorker` with missed-DUE catch-up (only there);
   time-zone/clock change → reschedule without catch-up.
@@ -71,7 +75,10 @@ matched by GTIN; see `docs/test-labels/guardian4-HG9PQLL.md`).
 2026-11-30 (S23, real data): "Wymień na nowe" replacement flow, set reminders present in AlarmManager after app update,
 no INTERNET in merged manifest, ML Kit OCR runs offline, backup export + re-import (preview +0, nothing changed).
 Phone↔tablet sync dropped by the owner (Settings section removed); stage 5 is not planned.
-**Not verified:** a reminder notification actually shown on the S23, Quick-set DataMatrix from a real box, anything not listed above.
+2026-11-30 on the Pixel Tablet emulator (Android 14, x86_64, `-PwithX86`): "Mój sprzęt" setup, product/site filtering,
+reservoir flow, replacement, Settings, 200% font at phone size (1080×2340), minified release start.
+**Not verified:** a reminder notification actually shown on the S23, Quick-set DataMatrix from a real box,
+real Android 8–12 devices, 32-bit phones, TalkBack live, label scans of the new products, anything not listed above.
 
 Device tests run in a separate local "tester" session that pushes reports to the `device-reports` branch:
 see `docs/device-testing.md` (protocol) and `docs/device-tests/*.md` (scenarios). Read reports from there.
@@ -79,23 +86,16 @@ see `docs/device-testing.md` (protocol) and `docs/device-tests/*.md` (scenarios)
 You have **no device access** here. So: put logic in pure Kotlin and unit-test it; keep UI edits small;
 and in every PR say plainly which behaviour could only be compiled, not run.
 
-## Roadmap (details in SPEC.md §13)
-3. **Warranty PDF** — written, not yet run on a device. Pure: `report/WarrantyClaim.kt` (model) →
-   `ReportContent.kt` (rows, text) → `PdfLayout.kt` (pages); Android: `WarrantyPdf.kt` (draw + share).
-4. **Encrypted backup** — written, not yet run on a device. Pure: `sync/backup/BackupFile.kt` (format +
-   crypto), `sync/merge/MergeEngine.kt` (merge-only plan), `PhotoRefs`; Android: `BackupManager` (SAF, apply),
-   `ui/settings/BackupSection.kt` + `BackupViewModel`. Password only, no recovery key, no "replace" mode.
-5. **Nearby sync** — Nearby Connections, `P2P_POINT_TO_POINT`, pairing by confirming a shared code;
-   exchange per-`deviceId` max `deviceSeq` watermarks, send missing events, then missing photo hashes.
-   Permissions: `BLUETOOTH_SCAN` (neverForLocation), `ADVERTISE`, `CONNECT`, `NEARBY_WIFI_DEVICES`; no location.
-6. **Polish** — site-rotation hints, editable profiles, stats.
-
-Good first tasks: `Projector`/`Payloads` unit tests (the `org.json` test dep is now in place); UI for the
-existing-but-unused `PLACEMENT_EDITED` event; remove unused imports.
+## Roadmap (details in SPEC.md §13 and §15)
+Stages 1–4 and 7 (public 780G version) are done; 5 (Nearby sync) is dropped. Open:
+- REF/GTIN for Simplera Sync, Instinct, Silhouette, Sure-T, Mio Advance, Extended: add to `SeedProfiles` /
+  `SeedGtins` / `ProfileMatcher.byRef` when users send labels (only confirmed values — never guess a REF).
+- First public release needs the owner's signing key + repo secrets (see README "Wydanie nowej wersji").
+- `strings.xml` extraction (Polish only today); stats; `PLACEMENT_EDITED` UI.
 
 ## Conventions
 - Small, reviewable PRs. When a stage finishes, update SPEC.md §13 and the README status table.
 - Prefer boring and few dependencies. Ask in the PR/issue before adding one.
 - Out of scope (don't build): dose/bolus calculation, Carelink/pump integration, cloud accounts.
-- Never commit anything under `keystore/` (git-ignored): the signing key is what lets the user's phone
-  and tablet accept app updates.
+- Never commit anything under `keystore/` (git-ignored): the signing key is what lets every user's phone
+  accept app updates. CI gets it only from repo secrets in `release.yml`.

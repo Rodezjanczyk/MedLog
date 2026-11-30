@@ -1,0 +1,78 @@
+name: Release APK
+
+# Push a tag like v1.0.0 → tests, signed release APK, GitHub Release with the APK + SHA-256.
+# Needs repository secrets (Settings → Secrets and variables → Actions):
+#   MEDLOG_KEYSTORE_BASE64   base64 of keystore/medlog-release.jks
+#   MEDLOG_KEYSTORE_PASSWORD
+#   MEDLOG_KEY_ALIAS         (medlog)
+#   MEDLOG_KEY_PASSWORD
+# Without them the job fails on purpose: a debug-signed public APK could never be updated.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key from secrets
+        env:
+          KS_B64: ${{ secrets.MEDLOG_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.MEDLOG_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MEDLOG_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.MEDLOG_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Missing signing secrets (see the header of release.yml). Not publishing a debug-signed APK."
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > keystore/medlog-release.jks
+          {
+            echo "storeFile=keystore/medlog-release.jks"
+            echo "storePassword=$KS_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > keystore/signing.properties
+
+      - name: Tests + signed release APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Name the APK and checksum
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cp app/build/outputs/apk/release/app-release.apk "MedLog-$VERSION.apk"
+          sha256sum "MedLog-$VERSION.apk" > "MedLog-$VERSION.apk.sha256"
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f keystore/medlog-release.jks keystore/signing.properties
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            MedLog-*.apk
+            MedLog-*.apk.sha256
+          body: |
+            **Jak zainstalować:** pobierz `MedLog-….apk` na telefon i otwórz go. Android zapyta o zgodę
+            na instalację z tego źródła (przeglądarka / Pliki) — zezwól. Aktualizacja: zainstaluj nowszy plik
+            na starszą wersję, dane zostają.
+
+            **Ważne:** MedLog to dziennik, a nie wyrób medyczny. Nie liczy dawek, nie zastępuje pompy ani lekarza.
+            Korzystasz na własną odpowiedzialność. Aplikacja niezwiązana z Medtronic / MiniMed / Abbott.
+            Nie ma dostępu do internetu — dane zostają na telefonie (polityka prywatności: https://github.com/Rodezjanczyk/MedLog/blob/main/PRIVACY.md).
+
+            Wymagany Android 8 lub nowszy.
