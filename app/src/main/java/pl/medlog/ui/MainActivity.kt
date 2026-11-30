@@ -94,11 +94,13 @@ private fun MedlogRoot() {
         start = if (fresh) "setup?first=true" else Dest.Today.route
     }
 
-    // Ask for notifications once the user reaches Today (not on top of the first-run setup).
+    // Ask for notifications once per launch, when the user first reaches Today (not over the first-run setup).
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var notifAsked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val onToday = currentRoute == Dest.Today.route
     LaunchedEffect(onToday) {
-        if (onToday && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (onToday && !notifAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifAsked = true
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -169,6 +171,7 @@ private fun MedlogRoot() {
                     composable("setup?first={first}") { entry ->
                         val first = entry.arguments?.getString("first") == "true"
                         SetupScreen(
+                            firstRun = first,
                             onDone = {
                                 if (first) {
                                     // New graph with Today as start: back stack and tab state start clean.

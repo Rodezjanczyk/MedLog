@@ -127,6 +127,22 @@ class AddPlacementViewModel(
     fun setReservoirLot(v: String) = _form.update { it.copy(reservoirLot = v) }
 
     fun applyScan(f: ScanFindings) {
+        // A reservoir box scanned from the set form: its LOT belongs to the reservoir, never to the set.
+        val reservoir = f.matchedProfileId?.let { SeedProfiles.byId[it] }?.takeIf { it.category == Category.RESERVOIR }
+        if (reservoir != null && category == Category.INFUSION_SET) {
+            _form.update { form ->
+                if (_options.value.trackReservoirs) {
+                    form.copy(
+                        withReservoir = true,
+                        reservoirLot = f.lot ?: form.reservoirLot,
+                        scanNote = "rozpoznano zbiornik" + (f.lot?.let { " · LOT $it" } ?: "") + " — zapisany przy zbiorniku",
+                    )
+                } else {
+                    form.copy(scanNote = "to etykieta zbiornika — zbiorniki włączysz w Ustawieniach → Mój sprzęt")
+                }
+            }
+            return
+        }
         val matched = f.matchedProfileId?.let { id -> allProfiles.firstOrNull { it.id == id } }
         // A box of a product the user did not pick in "Mój sprzęt": offer it for this entry.
         if (matched != null && _options.value.profiles.none { it.id == matched.id }) {
@@ -204,7 +220,8 @@ class AddPlacementViewModel(
                     repository.markRemoved(old.id, f.appliedAt, "Wymiana na nowe")
                 }
             }
-            if (_options.value.trackReservoirs && f.withReservoir) saveReservoir(profile, f, active)
+            // The set is saved now: a reservoir failure must not let a retry add the set twice.
+            if (_options.value.trackReservoirs && f.withReservoir) runCatching { saveReservoir(profile, f, active) }
             // Teach the app this box: next scan of the same GTIN picks the profile by itself.
             runCatching {
                 if (SeedGtins.shouldLearn(f.gtin, profile.id, gtinStore.learned())) gtinStore.link(f.gtin!!, profile.id)

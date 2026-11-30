@@ -30,8 +30,8 @@ import pl.medlog.ui.setup.SetupViewModel.Step
 
 /** Shown on first run and from Settings → "Mój sprzęt". */
 @Composable
-fun SetupScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
-    val vm: SetupViewModel = medlogViewModel()
+fun SetupScreen(firstRun: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val vm: SetupViewModel = medlogViewModel(firstRun.toString())
     val st by vm.state.collectAsStateWithLifecycle()
     if (!st.loaded) return
     val d = st.draft

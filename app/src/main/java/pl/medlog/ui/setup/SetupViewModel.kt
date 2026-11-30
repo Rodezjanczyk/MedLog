@@ -20,6 +20,8 @@ import pl.medlog.reminders.ReminderScheduler
 class SetupViewModel(
     private val store: SettingsStore,
     private val reminderScheduler: ReminderScheduler,
+    /** "true" = first launch (route setup?first=true); otherwise opened from Settings. */
+    firstArg: String,
 ) : ViewModel() {
 
     enum class Step { WELCOME, SENSORS, SETS, SITES }
@@ -46,14 +48,16 @@ class SetupViewModel(
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    private val firstRun = firstArg == "true"
+
     init {
         viewModelScope.launch {
             val s = store.settings.first()
             _state.value = State(
                 loaded = true,
-                firstRun = !s.setupDone,
-                step = if (s.setupDone) Step.SENSORS else Step.WELCOME,
-                accepted = s.setupDone,
+                firstRun = firstRun,
+                step = if (firstRun) Step.WELCOME else Step.SENSORS,
+                accepted = !firstRun,
                 draft = s,
             )
         }
@@ -85,7 +89,10 @@ class SetupViewModel(
         _state.update { it.copy(saving = true) }
         val d = st.draft
         viewModelScope.launch {
-            store.update {
+            // First run keeps the settings clock at 0: an older backup restored next must still win (LWW).
+            val save: suspend ((MedlogSettings) -> MedlogSettings) -> Unit =
+                if (st.firstRun) store::updateKeepingClock else store::update
+            save {
                 it.copy(
                     setupDone = true,
                     sensorProfileIds = d.sensorProfileIds,

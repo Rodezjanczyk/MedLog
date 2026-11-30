@@ -84,6 +84,19 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    /**
+     * Like [update] but keeps `updatedAt` as it is. For the first-run setup: a fresh install stays
+     * at clock 0, so restoring an older `.medlog` backup right after setup still brings its settings
+     * (name, pump serial, equipment) — backup import only applies newer settings (LWW).
+     */
+    suspend fun updateKeepingClock(transform: (MedlogSettings) -> MedlogSettings) {
+        context.dataStore.edit { p ->
+            val current = read(p)
+            val next = transform(current).copy(updatedAt = current.updatedAt)
+            if (next != current) write(p, next)
+        }
+    }
+
     private fun read(p: Preferences): MedlogSettings {
         val d = MedlogSettings()
         return MedlogSettings(

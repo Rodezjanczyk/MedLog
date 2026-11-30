@@ -43,7 +43,7 @@ class MedlogViewModelFactory(
             )
 
         modelClass.isAssignableFrom(pl.medlog.ui.setup.SetupViewModel::class.java) ->
-            pl.medlog.ui.setup.SetupViewModel(container.settingsStore, container.reminderScheduler)
+            pl.medlog.ui.setup.SetupViewModel(container.settingsStore, container.reminderScheduler, arg.orEmpty())
 
         modelClass.isAssignableFrom(BackupViewModel::class.java) ->
             BackupViewModel(container.backupManager)
