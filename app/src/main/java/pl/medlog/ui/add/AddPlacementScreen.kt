@@ -223,20 +223,5 @@ fun AddPlacementScreen(
 }
 
 @Composable
-private fun StepperRow(label: String, value: Int, onDec: () -> Unit, onInc: () -> Unit) {
-    androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        androidx.compose.foundation.layout.Row(
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            androidx.compose.material3.OutlinedButton(onClick = onDec) { Text("−") }
-            Text("$value", style = MaterialTheme.typography.titleMedium)
-            androidx.compose.material3.OutlinedButton(onClick = onInc) { Text("+") }
-        }
-    }
-}
+private fun StepperRow(label: String, value: Int, onDec: () -> Unit, onInc: () -> Unit) =
+    pl.medlog.ui.common.StepperField(label = label, valueText = "$value", onDec = onDec, onInc = onInc)

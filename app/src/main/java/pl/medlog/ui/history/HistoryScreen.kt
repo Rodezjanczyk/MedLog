@@ -89,7 +89,7 @@ private fun HistoryRow(p: Placement, now: java.time.Instant, onOpen: (String) ->
                 StatusChip(p, now)
             }
             Text(
-                "${p.category.plLabel} · ${p.site.plLabel}",
+                if (p.category == pl.medlog.data.model.Category.RESERVOIR) p.category.plLabel else "${p.category.plLabel} · ${p.site.plLabel}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

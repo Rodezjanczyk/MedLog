@@ -135,17 +135,10 @@ private fun ClaimRow(label: String, value: String) {
 }
 
 @Composable
-private fun HourStepper(label: String, value: Int, onChange: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { onChange((value - 1 + 24) % 24) }) { Text("−") }
-            Text("%02d:00".format(value), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { onChange((value + 1) % 24) }) { Text("+") }
-        }
-    }
-}
+private fun HourStepper(label: String, value: Int, onChange: (Int) -> Unit) =
+    pl.medlog.ui.common.StepperField(
+        label = label,
+        valueText = "%02d:00".format(value),
+        onDec = { onChange((value - 1 + 24) % 24) },
+        onInc = { onChange((value + 1) % 24) },
+    )

@@ -11,6 +11,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Switch
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
@@ -53,11 +55,18 @@ fun LabeledValue(label: String, value: String?, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Both sides may wrap (large fonts): the label keeps at most 45% of the row.
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.45f, fill = false).padding(end = 12.dp),
+        )
         Text(
             value?.takeIf { it.isNotBlank() } ?: "—",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.55f),
         )
     }
 }
@@ -164,5 +173,30 @@ fun SwitchRow(
             }
         }
         Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * Label above, "−  value  +" below: never pushes the buttons off-screen at 200% font
+ * (a label-left row did). Buttons have content descriptions for TalkBack.
+ */
+@Composable
+fun StepperField(label: String, valueText: String, onDec: () -> Unit, onInc: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            androidx.compose.material3.OutlinedButton(
+                onClick = onDec,
+                modifier = Modifier.semantics { contentDescription = "$label: mniej" },
+            ) { Text("−") }
+            Text(valueText, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+            androidx.compose.material3.OutlinedButton(
+                onClick = onInc,
+                modifier = Modifier.semantics { contentDescription = "$label: więcej" },
+            ) { Text("+") }
+        }
     }
 }

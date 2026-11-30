@@ -109,7 +109,7 @@ fun PlacementDetailScreen(
                 )
             }
             LabeledValue("Kategoria", p.category.plLabel)
-            LabeledValue("Miejsce", p.site.plLabel)
+            if (p.category != Category.RESERVOIR) LabeledValue("Miejsce", p.site.plLabel)
             LabeledValue("Założono", p.appliedAt.formatDateTime())
             p.removedAt?.let { LabeledValue("Zdjęto", it.formatDateTime()) }
             LabeledValue("Czas noszenia", wearLabel(p.wearTime(now), p.wearHours))

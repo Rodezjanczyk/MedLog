@@ -60,7 +60,7 @@ fun TodayScreen(
         )
         state.otherActive.firstOrNull { it.category == Category.RESERVOIR }?.let { res ->
             Text(
-                "Zbiornik: ${res.model}, założono ${res.appliedAt.formatDateTime()}" +
+                "Zbiornik: ${res.model.removePrefix("Zbiornik ")}, założono ${res.appliedAt.formatDateTime()}" +
                     (res.lot?.let { " · LOT $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,7 +142,10 @@ private fun PlacementCard(placement: Placement, now: Instant, onOpen: (String) -
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Text(
                     "Założono ${placement.appliedAt.formatDateTime()}",
                     style = MaterialTheme.typography.bodySmall,
