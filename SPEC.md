@@ -334,8 +334,9 @@ app/src/main/java/.../medlog/
    - **4b ✅ napisane, do sprawdzenia na urządzeniu:** `sync/backup/BackupManager.kt` (eksport przez SAF `CreateDocument`, import przez `OpenDocument` → odszyfrowanie do `cache/import` → podgląd → zastosowanie: zdjęcia, ustawienia, kody GTIN, na końcu zdarzenia + przebudowa + przeplanowanie przypomnień). Ustawienia → „Kopia zapasowa”: hasło ×2 z ostrzeżeniem, podgląd „co się zmieni”, wynik. Złe hasło → komunikat w oknie hasła. Scenariusz testu: `docs/device-tests/backup.md`.
    - Testy na urządzeniu robi lokalna sesja „tester” — `docs/device-testing.md`.
    - Uwaga: GCM przy odszyfrowaniu buforuje dane w pamięci — przy ~40 MB to OK; przy znacznie większych kopiach rozważyć podział na porcje.
-5. **Synchronizacja Nearby** — parowanie, protokół, wymiana zdjęć.
+5. ~~**Synchronizacja Nearby**~~ — **porzucone** (decyzja właściciela, 2026-11-27). Dane między telefonami przenosi kopia `.medlog`.
 6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (np. średni czas do awarii sensora), R8/minify (mniejszy APK).
+7. **Wersja publiczna dla użytkowników 780G w Polsce** — plan w §15 (etapy 7a–7e).
 
 ### Odstępstwa od pierwotnego planu (etap 1)
 
@@ -393,3 +394,122 @@ app/src/main/java/.../medlog/
 - Miejsca: wkłucie — noga L/P, brzuch L/P, pośladek L/P; sensor — ramię L/P (ok. 95%), czasem brzuch L/P. Stare „brzuch górny/dolny” zostają w modelu tylko do odczytu starych zdarzeń.
 - Podpowiedź miejsca (wcześniej niż etap 6, prosta): sensor — przeciwne ramię niż ostatni sensor na ramieniu; wkłucie — miejsce najdawniej używane. Zawsze można zmienić.
 - **Reklamacja tylko dla Guardian 4** (np. odpadnięty sensor). Przy wkłuciach przyciski PDF/tekstu reklamacji są ukryte; zdarzenia (awaria, wypadło, odczyn) nadal się zapisują.
+
+**Ustalone (piąta runda, 2026-11-27 – 2026-11-30):**
+- Przypomnienia **tylko dla wkłuć**; Guardian 4 kończy się sam, a pompa o tym informuje.
+- Synchronizacja telefon ↔ tablet **porzucona** (sekcja usunięta z Ustawień).
+- Dane do reklamacji: wpisz → „Zapisz” → widok z jednym przyciskiem „Edytuj”.
+- Na „Dziś” przycisk **„Wymień na nowe”**; zapis nowego zamyka poprzednie (planowo albo „wypadło” dla sensora).
+- Aplikacja **bez uprawnienia INTERNET** — także tego, które dokłada ML Kit (`tools:node="remove"`).
+
+---
+
+## 15. Wersja publiczna (plan, 2026-11-30)
+
+Cel: darmowa aplikacja dla polskich użytkowników **MiniMed 780G**, „na własną odpowiedzialność”.
+Zasady się nie zmieniają: bez kont, bez serwera, bez internetu, **bez dawek i porad**.
+Aplikacja właściciela działa dalej tak samo — jego wybory to po prostu jedna z konfiguracji.
+
+### 15.1 Kreator „Mój sprzęt” (etap 7a)
+
+Przy pierwszym uruchomieniu użytkownik zaznacza swój sprzęt; zmiana później w Ustawieniach → „Mój sprzęt”.
+Aplikacja pokazuje tylko zaznaczone produkty i miejsca.
+
+**Pompa:** MiniMed 780G (jedyna na start; pole zostaje, żeby dało się dodać kolejne).
+
+**Sensory** (czas noszenia z dokumentacji producenta; do sprawdzenia na ulotkach PL przed wydaniem):
+
+| Sensor | Noszenie | Przypomnienia (domyślnie) | Uwagi |
+|---|---|---|---|
+| Guardian 4 | 7 dni | wyłączone | REF MMT-7040 |
+| Simplera Sync | 6 dni + 24 h zapasu | wyłączone | REF do potwierdzenia z pudełka |
+| Instinct (Abbott) | 15 dni | wyłączone | CE dla 780G od 03.2026; dostępność w PL niepotwierdzona |
+
+Pompa sama ostrzega o końcu sensora, więc przypomnienia dla sensorów są domyślnie wyłączone; użytkownik może je włączyć.
+Reklamacja (PDF/tekst) dostępna dla każdego sensora.
+
+**Wkłucia:**
+
+| Wkłucie | Noszenie | Uwagi |
+|---|---|---|
+| Quick-set | 3 dni | 90°, miękka kaniula, REF MMT-386/387/396/397 |
+| Silhouette | 3 dni | kąt 30–45° |
+| Sure-T | 3 dni | stalowa igła, dodatkowy plaster |
+| Mio Advance | 3 dni | wbudowany aplikator |
+| Extended | 7 dni | razem ze zbiornikiem Extended |
+
+Reklamacja dla wkłuć: przełącznik w Ustawieniach (domyślnie wyłączony, jak teraz u właściciela).
+
+**Miejsca na ciele:** pełna lista (ramię, brzuch, noga, pośladek, każde L/P, plus „inne”);
+użytkownik zaznacza osobno miejsca dla wkłuć i dla sensorów. Podpowiedź miejsca jak teraz (`Sites.suggest`).
+
+**Model danych:** wybory trzymane w DataStore (jak reszta ustawień, jadą w kopii `.medlog`).
+Profile produktów dalej w seedzie (`SeedProfiles`) + mapa GTIN (`SeedGtins`) — dopisać GTIN-y z prawdziwych pudełek.
+Wybór użytkownika filtruje seed; nic nie trafia do dziennika zdarzeń, więc bez migracji.
+
+### 15.2 Zbiorniki — opcja (etap 7b)
+
+Przełącznik „Śledź zbiorniki” w Ustawieniach (domyślnie wyłączony). Kategoria `RESERVOIR` już istnieje w modelu (nieaktywna).
+
+| Zbiornik | Pojemność | Noszenie |
+|---|---|---|
+| MiniMed MMT-332A | 3,0 ml | z wkłuciem 3-dniowym |
+| Extended MMT-342 | 3,0 ml | 7 dni (z wkłuciem Extended) |
+
+- Zbiornik zmienia się razem z wkłuciem, więc **bez osobnych przypomnień**: w formularzu wymiany wkłucia
+  pojawia się pole „Wymieniłem też zbiornik” (+ LOT ze skanu, do reklamacji np. przecieku).
+- Zapis jako osobny wpis `RESERVOIR` (zwykłe `PLACEMENT_APPLIED`), żeby historia i reklamacja działały bez zmian w projektorze.
+
+### 15.3 Każdy Android (etap 7c)
+
+- **Duża czcionka:** układ działa przy czcionce systemowej 200% (bez stałych wysokości tekstu); przyciski min. 48 dp;
+  opisy dla TalkBacka (`contentDescription`, semantyka); kontrast WCAG AA.
+- **Tablety i składane:** od Androida 16 duże ekrany (≥ 600 dp) nie mogą blokować obrotu — układ adaptacyjny
+  (window size classes): na szerokim ekranie lista + szczegóły obok siebie.
+- **Edge-to-edge + tryb ciemny + kolory z tapety** (z gotowym motywem jako zapasem).
+- **Starsze telefony:** `minSdk` z 31 na **26** (Android 8). Do sprawdzenia: CameraX, ML Kit, `PrintedPdfDocument`, alarmy, uprawnienie
+  powiadomień (przed Androidem 13 nie trzeba prosić). Rozważyć `armeabi-v7a` (stare telefony 32-bit) kosztem rozmiaru —
+  albo osobny APK per ABI.
+- **Usypianie aplikacji przez producentów** (Samsung, Xiaomi, Huawei, Oppo…): ekran „Żeby przypomnienia działały”
+  z instrukcją „Bez ograniczeń” dla danej marki i przyciskiem do ustawień baterii aplikacji.
+- **Dokładne alarmy:** `USE_EXACT_ALARM` Google Play dopuszcza tylko dla budzików/kalendarzy. W wersji ze sklepu:
+  `SCHEDULE_EXACT_ALARM` + prośba o zgodę (ekran ustawień systemu); bez zgody — alarm niedokładny i jasna informacja.
+- **targetSdk 36** (wymóg Google Play od 31.08.2026 — już spełnione).
+- Teksty do `strings.xml` (na razie tylko polski; ułatwi tłumaczenia).
+
+### 15.4 Prawo i zaufanie (etap 7d)
+
+To nie jest porada prawna — przed udostępnieniem warto zapytać URPL o klasyfikację.
+
+- **Przeznaczenie:** dziennik i organizer wymiany sprzętu. Bez liczenia dawek, bez porad terapeutycznych,
+  bez alarmów na podstawie glikemii — wtedy aplikacja zwykle nie jest wyrobem medycznym (MDR, reguła 11),
+  ale decyduje deklarowane przeznaczenie.
+- **Zastrzeżenie** przy pierwszym uruchomieniu (akceptacja) i w opisie: „to nie wyrób medyczny; używasz na własną
+  odpowiedzialność; nie zastępuje pompy, jej alarmów ani lekarza; zawsze stosuj się do instrukcji producenta”.
+- „Aplikacja niezależna, niezwiązana z Medtronic ani Abbott”; nazwy produktów tylko opisowo, **bez logo**.
+- **RODO:** brak serwera i kont = dane tylko na telefonie użytkownika; krótka polityka prywatności (wymagana przez Google Play).
+- Licencja kodu do decyzji (np. otwarta, „bez gwarancji”).
+
+### 15.5 Dystrybucja (etap 7e)
+
+Do decyzji właściciela:
+- **Google Play** — konto dewelopera, polityka prywatności, formularz „Bezpieczeństwo danych” (nic nie jest zbierane),
+  deklaracja aplikacji zdrowotnej, aktualizacje automatyczne. Wymaga zmiany alarmów (§15.3).
+- **Plik APK** (np. GitHub Releases) — prościej, ale użytkownik musi zezwolić na instalację z nieznanych źródeł
+  i sam pilnować aktualizacji.
+- Klucz podpisu wydań poza gitem (jak teraz `keystore/`) — jego utrata = brak aktualizacji u użytkowników.
+
+### 15.6 Kolejność i otwarte pytania
+
+Kolejność: **7a → 7b → 7c → 7d → 7e**; każdy etap = działający APK, aplikacja właściciela bez zmian w działaniu.
+
+Otwarte:
+- REF/GTIN Simplera Sync, Instinct, Silhouette, Sure-T, Mio Advance, Extended — z prawdziwych pudełek.
+- Czy Instinct jest dostępny w Polsce (refundacja, dystrybucja).
+- Gdzie zgłasza się reklamację Instinct (Medtronic czy Abbott) — wpływa na treść PDF.
+- Google Play czy APK.
+
+Źródła (dostęp 2026-11-30): news.minimed.com (Instinct CE, 10.03.2026); minimed.com — porównanie sensorów i wkłuć;
+professional.minimed.com (Simplera Sync 6 dni + 24 h); FDA K210714 (zbiornik Extended MMT-342, 3 → 7 dni);
+android-developers.googleblog.com (aplikacje adaptacyjne, Android 16/17); support.google.com/googleplay (target API);
+gov.pl/web/urpl (klasyfikacja MDR).
