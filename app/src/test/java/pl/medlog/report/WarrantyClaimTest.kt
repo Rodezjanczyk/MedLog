@@ -72,6 +72,24 @@ class WarrantyClaimTest {
     }
 
     @Test
+    fun dislodgedThenReplacedLater_wearEndsWhenItFell() {
+        // Fell off on 6 Sep 10:00, logged (and replaced) only the next day.
+        val fell = Instant.parse("2026-09-06T10:00:00Z")
+        val replaced = Instant.parse("2026-09-07T12:00:00Z")
+        val claim = WarrantyClaim.build(
+            ReportFixtures.sensor(removedAt = fell, outcome = Outcome.DISLODGED),
+            listOf(
+                entry("e1", ReportFixtures.applied, EventType.PLACEMENT_APPLIED),
+                entry("e2", replaced, EventType.PLACEMENT_REMOVED, outcome = Outcome.SCHEDULED),
+                entry("e3", fell, EventType.PLACEMENT_DISLODGED, outcome = Outcome.DISLODGED),
+            ),
+            ReportFixtures.settings, emptyList(), ReportFixtures.now,
+        )
+        assertEquals(fell, claim.endAt)
+        assertEquals(Duration.between(ReportFixtures.applied, fell), claim.worn)
+    }
+
+    @Test
     fun photos_dedupedAndOrderedBoxErrorSiteOther() {
         val t = { h: Long -> ReportFixtures.applied.plusSeconds(h * 3600) }
         val claim = WarrantyClaim.build(

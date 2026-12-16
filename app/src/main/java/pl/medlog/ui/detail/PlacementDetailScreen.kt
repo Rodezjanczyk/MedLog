@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.medlog.data.model.Category
+import pl.medlog.data.model.DislodgeTime
 import pl.medlog.data.model.EventType
 import pl.medlog.data.model.PhotoKind
 import pl.medlog.data.model.Placement
@@ -50,6 +51,7 @@ import pl.medlog.ui.common.DateTimeField
 import pl.medlog.ui.common.LabeledValue
 import pl.medlog.ui.common.PhotoRow
 import pl.medlog.ui.common.SectionCard
+import pl.medlog.ui.common.SensorFellOffDialog
 import pl.medlog.ui.common.rememberNow
 import pl.medlog.ui.rememberContainer
 import pl.medlog.ui.format.countdownLabel
@@ -195,7 +197,13 @@ fun PlacementDetailScreen(
             onDismiss = { dialog = null },
             onConfirm = { at, note -> vm.removeScheduled(at, note); dialog = null },
         )
-        DetailDialog.Dislodged -> WhenNoteDialog(
+        DetailDialog.Dislodged -> if (p.category == Category.CGM_SENSOR) SensorFellOffDialog(
+            appliedAt = p.appliedAt,
+            onDismiss = { dialog = null },
+            onConfirm = { at, note -> vm.reportDislodged(at, note); dialog = null },
+            // Already closed as a planned change: start from that time, the user corrects it.
+            initial = p.removedAt?.let { DislodgeTime.Exact(it) } ?: DislodgeTime.MinutesAgo(0),
+        ) else WhenNoteDialog(
             title = "Wypadło / odkleiło się",
             confirm = "Zapisz",
             onDismiss = { dialog = null },

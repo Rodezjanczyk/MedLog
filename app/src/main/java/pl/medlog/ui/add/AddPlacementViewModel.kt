@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import pl.medlog.data.MedlogRepository
 import pl.medlog.data.model.BodySite
 import pl.medlog.data.model.Category
+import pl.medlog.data.model.DislodgeTime
 import pl.medlog.data.model.Placement
 import pl.medlog.data.model.ProductProfile
 import pl.medlog.data.model.Sites
@@ -181,12 +182,22 @@ class AddPlacementViewModel(
     private val _previousFellOff = MutableStateFlow(false)
     val previousFellOff: StateFlow<Boolean> = _previousFellOff.asStateFlow()
 
+    /** When the previous sensor fell off; by default when the new one was applied. */
+    fun setFellOffTime(v: DislodgeTime) { _fellOffTime.value = v }
+    private val _fellOffTime = MutableStateFlow<DislodgeTime>(DislodgeTime.WithReplacement)
+    val fellOffTime: StateFlow<DislodgeTime> = _fellOffTime.asStateFlow()
+
     private var saveStarted = false
 
     fun save(onDone: () -> Unit) {
         if (saveStarted) return // double tap: the button disables only after recomposition
         val f = _form.value
         val profile = f.profile ?: return
+        // "X minutes ago" counts from this tap. Null = the previous one did not fall off.
+        val fellOff = _previous.value
+            ?.takeIf { category == Category.CGM_SENSOR && _previousFellOff.value }
+            ?.let { _fellOffTime.value.resolve(Instant.now(), it.appliedAt, f.appliedAt) }
+        if (fellOff?.problem != null) return // the form shows the reason
         saveStarted = true
         _form.update { it.copy(saving = true) }
         viewModelScope.launch {
@@ -214,8 +225,9 @@ class AddPlacementViewModel(
                 photoHashes = f.photoHashes,
             )
             toClose.filter { it.id != newId }.forEach { old ->
-                if (category == Category.CGM_SENSOR && _previousFellOff.value) {
-                    repository.markDislodged(old.id, f.appliedAt, null)
+                val fellOffAt = fellOff?.at
+                if (fellOffAt != null) {
+                    repository.markDislodged(old.id, fellOffAt.coerceAtLeast(old.appliedAt), null)
                 } else {
                     repository.markRemoved(old.id, f.appliedAt, "Wymiana na nowe")
                 }

@@ -2,6 +2,8 @@ package pl.medlog.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,7 +33,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DateTimeField(
     label: String,
@@ -44,7 +46,8 @@ fun DateTimeField(
     val zone = ZoneId.systemDefault()
     val zdt = value.atZone(zone)
 
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Wraps: at large fonts (and inside dialogs) the two buttons do not fit side by side.
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { showDate = true }) { Text("$label: ${value.formatDate()}") }
         OutlinedButton(onClick = { showTime = true }) { Text(value.formatTime()) }
     }

@@ -22,8 +22,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.medlog.data.model.BodySite
 import pl.medlog.data.model.ProductProfile
 import pl.medlog.ui.common.DateTimeField
+import pl.medlog.ui.common.DislodgeTimePicker
 import pl.medlog.ui.common.DropdownField
 import pl.medlog.ui.common.SectionCard
+import pl.medlog.ui.common.rememberNow
 import pl.medlog.ui.medlogViewModel
 import pl.medlog.ui.rememberContainer
 
@@ -62,6 +64,10 @@ fun AddPlacementScreen(
 
         val previous by vm.previous.collectAsStateWithLifecycle()
         val fellOff by vm.previousFellOff.collectAsStateWithLifecycle()
+        val fellOffTime by vm.fellOffTime.collectAsStateWithLifecycle()
+        val now by rememberNow(everyMillis = 1_000)
+        val fellOffOk = !fellOff ||
+            previous?.let { fellOffTime.resolve(now, it.appliedAt, form.appliedAt).problem == null } ?: true
         previous?.let { old ->
             if (old.category == pl.medlog.data.model.Category.CGM_SENSOR) {
                 androidx.compose.foundation.layout.Row(
@@ -78,6 +84,11 @@ fun AddPlacementScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (fellOff) {
+                SectionCard("Kiedy wypadł") {
+                    DislodgeTimePicker(fellOffTime, vm::setFellOffTime, old.appliedAt, now, replacedAt = form.appliedAt)
+                }
+            }
         }
 
         androidx.compose.material3.OutlinedButton(
@@ -214,7 +225,7 @@ fun AddPlacementScreen(
 
         Button(
             onClick = { vm.save(onSaved) },
-            enabled = form.canSave,
+            enabled = form.canSave && fellOffOk,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(if (form.saving) "Zapisywanie…" else "Zapisz")

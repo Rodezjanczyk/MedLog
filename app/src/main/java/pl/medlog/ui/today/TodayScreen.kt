@@ -17,6 +17,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -24,11 +27,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.Placement
+import pl.medlog.data.model.SensorGap
 import pl.medlog.ui.common.EmptyState
 import pl.medlog.ui.common.NotificationsOffBanner
+import pl.medlog.ui.common.SensorFellOffDialog
 import pl.medlog.ui.common.rememberNow
 import pl.medlog.ui.format.countdownLabel
 import pl.medlog.ui.format.formatDateTime
+import pl.medlog.ui.format.sensorGapLabel
 import pl.medlog.ui.medlogViewModel
 import java.time.Duration
 import java.time.Instant
@@ -42,6 +48,7 @@ fun TodayScreen(
     val vm: TodayViewModel = medlogViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val now by rememberNow()
+    var fellOff by remember { mutableStateOf<Placement?>(null) }
 
     Column(
         modifier
@@ -73,11 +80,24 @@ fun TodayScreen(
             now = now,
             onAdd = { onAdd(Category.CGM_SENSOR) },
             onOpen = onOpenPlacement,
+            gap = state.sensorGap,
+            onFellOff = { fellOff = state.sensor },
         )
 
         if (state.loaded && state.infusionSet == null && state.sensor == null) {
             EmptyState("Nic nie jest aktualnie założone.\nDodaj wkłucie lub sensor przyciskiem powyżej.")
         }
+    }
+
+    fellOff?.let { sensor ->
+        SensorFellOffDialog(
+            appliedAt = sensor.appliedAt,
+            onDismiss = { fellOff = null },
+            onConfirm = { at, note ->
+                vm.sensorFellOff(sensor.id, at, note)
+                fellOff = null
+            },
+        )
     }
 }
 
@@ -88,10 +108,13 @@ private fun ActiveSlot(
     now: Instant,
     onAdd: () -> Unit,
     onOpen: (String) -> Unit,
+    gap: SensorGap? = null,
+    onFellOff: (() -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(heading, style = MaterialTheme.typography.titleMedium)
         if (placement == null) {
+            gap?.let { SensorGapCard(it, now, onOpen) }
             OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
                 Text("Dodaj $heading".lowercase().replaceFirstChar { it.uppercase() })
             }
@@ -100,6 +123,30 @@ private fun ActiveSlot(
             androidx.compose.material3.Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
                 Text("Wymień na nowe")
             }
+            onFellOff?.let {
+                OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Wypadł sensor") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SensorGapCard(gap: SensorGap, now: Instant, onOpen: (String) -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpen(gap.last.id) },
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                sensorGapLabel(gap.since, now),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                "Poprzedni wypadł",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

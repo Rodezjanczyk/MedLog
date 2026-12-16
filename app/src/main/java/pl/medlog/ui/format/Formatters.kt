@@ -42,6 +42,14 @@ fun countdownLabel(remaining: Duration): String =
 fun wearLabel(worn: Duration, planned: Int): String =
     "noszone ${worn.humanCoarse()} z ${planned / 24} dni"
 
+/** "Bez sensora od 14:05 (2 godz 10 min)"; with the date when it did not start today. */
+fun sensorGapLabel(since: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+    val start = since.atZone(zone)
+    val from = start.format(if (start.toLocalDate() == now.atZone(zone).toLocalDate()) timeFmt else dateTimeFmt)
+    val length = Duration.between(since, now).coerceAtLeast(Duration.ZERO)
+    return "Bez sensora od $from (${length.humanCoarse()})"
+}
+
 private fun plDni(n: Long): String {
     val mod10 = n % 10
     val mod100 = n % 100

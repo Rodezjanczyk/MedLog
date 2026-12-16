@@ -127,6 +127,10 @@ a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
    - Kafel aktywnego wkłucia i aktywnego sensora: licznik „zmień za 1 d 4 h", pasek postępu.
    - Alerty: element przeterminowany / awaria niezgłoszona.
    - Duże przyciski: **+ Wkłucie**, **+ Sensor**.
+   - Aktywny sensor: pod „Wymień na nowe” przycisk **„Wypadł sensor”** → okno z czasem: teraz / 15 min / 30 min / 1 godz. temu,
+     dowolna liczba minut albo data i godzina (jedna wartość, trzy sposoby), notatka opcjonalnie.
+   - Po wypadnięciu, aż do założenia nowego: karta **„Bez sensora od 14:05 (2 godz 10 min)”**; dotknięcie otwiera
+     szczegóły tamtego sensora (reklamacja).
 
 2. **Skanowanie / nowy element**
    - Podgląd CameraX, automatyczne wykrycie kodu kreskowego.
@@ -402,6 +406,14 @@ app/src/main/java/.../medlog/
 - Dane do reklamacji: wpisz → „Zapisz” → widok z jednym przyciskiem „Edytuj”.
 - Na „Dziś” przycisk **„Wymień na nowe”**; zapis nowego zamyka poprzednie (planowo albo „wypadło” dla sensora).
 - Aplikacja **bez uprawnienia INTERNET** — także tego, które dokłada ML Kit (`tools:node="remove"`).
+
+**Ustalone (szósta runda, 2026-12-16) — „Wypadł sensor”:**
+- Przerwa bez sensora to normalny stan: `PLACEMENT_DISLODGED` z czasem wypadnięcia, bez następcy. Bez nowego typu zdarzenia i bez migracji;
+  przerwa jest wyliczana z wpisów (`data/model/SensorGap.kt`), nie zapisywana.
+- Czas wypadnięcia: od założenia do teraz, przy wymianie także nie później niż założenie nowego (`data/model/DislodgeTime.kt`).
+  „X minut temu” liczy się od chwili zapisu.
+- Przy wymianie z „Poprzedni sensor wypadł” podaje się, kiedy wypadł (domyślnie: przy założeniu nowego), więc czas noszenia w reklamacji jest prawdziwy.
+- Karta przerwy tylko po wypadnięciu; po planowym zdjęciu lub awarii zostaje sam przycisk „Dodaj sensor”. Wkłucia i zbiorniki bez zmian.
 
 ---
 
