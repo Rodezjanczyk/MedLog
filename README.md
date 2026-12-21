@@ -45,6 +45,7 @@ Jeśli masz pudełko, zgłoś w Issues zdjęcie etykiety (bez danych osobowych).
 | 5 | Synchronizacja Nearby | **porzucone** — dane przenosi kopia `.medlog` |
 | 6 | Szlif: rotacja miejsc, statystyki | częściowo (podpowiedź miejsca) |
 | 7 | Wersja publiczna 780G: „Mój sprzęt”, zbiorniki, Android 8+, duża czcionka, tablety, wydania APK | **gotowe** — patrz SPEC §15 |
+| 1.1 | „Wypadł sensor” i „Zdjęto wkłucie” na ekranie Dziś, przerwa „Bez sensora / wkłucia od…” | **gotowe** (sprawdzone na emulatorze) |
 
 ## Wydanie nowej wersji (dla autora)
 
