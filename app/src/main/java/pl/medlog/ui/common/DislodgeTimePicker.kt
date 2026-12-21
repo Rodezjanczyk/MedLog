@@ -38,6 +38,7 @@ fun DislodgeTimePicker(
     appliedAt: Instant,
     now: Instant,
     replacedAt: Instant? = null,
+    summaryLabel: String = "Wypadł",
 ) {
     val resolved = value.resolve(now, appliedAt, replacedAt)
 
@@ -68,7 +69,7 @@ fun DislodgeTimePicker(
             modifier = Modifier.fillMaxWidth(),
         )
         DateTimeField("Kiedy", resolved.at ?: now, { onChange(DislodgeTime.Exact(it)) })
-        resolved.at?.let { Text("Wypadł: ${it.formatDateTime()}", style = MaterialTheme.typography.titleMedium) }
+        resolved.at?.let { Text("$summaryLabel: ${it.formatDateTime()}", style = MaterialTheme.typography.titleMedium) }
         resolved.problem?.let {
             Text(it.plLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
@@ -82,21 +83,68 @@ fun SensorFellOffDialog(
     onDismiss: () -> Unit,
     onConfirm: (Instant, String?) -> Unit,
     initial: DislodgeTime = DislodgeTime.MinutesAgo(0),
+) = TakenOffDialog(
+    title = "Wypadł sensor",
+    appliedAt = appliedAt,
+    withKindChoice = false,
+    onDismiss = onDismiss,
+    onConfirm = { at, note, _ -> onConfirm(at, note) },
+    initial = initial,
+)
+
+/** "Zdjęto wkłucie" on Today: taken off (default) or fell out, then when. */
+@Composable
+fun SetTakenOffDialog(
+    appliedAt: Instant,
+    onDismiss: () -> Unit,
+    onConfirm: (at: Instant, note: String?, fellOut: Boolean) -> Unit,
+) = TakenOffDialog(
+    title = "Zdjęto wkłucie",
+    appliedAt = appliedAt,
+    withKindChoice = true,
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TakenOffDialog(
+    title: String,
+    appliedAt: Instant,
+    withKindChoice: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Instant, String?, Boolean) -> Unit,
+    initial: DislodgeTime = DislodgeTime.MinutesAgo(0),
 ) {
     var time by remember { mutableStateOf(initial) }
+    // Sensor dialog: it always fell off. Set dialog: "Zdjęte" unless the user picks "Wypadło".
+    var fellOut by remember { mutableStateOf(!withKindChoice) }
     var note by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     val now by rememberNow(everyMillis = 1_000)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Wypadł sensor") },
+        title = { Text(title) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DislodgeTimePicker(time, { time = it }, appliedAt, now)
+                if (withKindChoice) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !fellOut, onClick = { fellOut = false }, label = { Text("Zdjęte") })
+                        FilterChip(selected = fellOut, onClick = { fellOut = true }, label = { Text("Wypadło") })
+                    }
+                }
+                DislodgeTimePicker(
+                    time, { time = it }, appliedAt, now,
+                    summaryLabel = when {
+                        !withKindChoice -> "Wypadł"
+                        fellOut -> "Wypadło"
+                        else -> "Zdjęto"
+                    },
+                )
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -115,7 +163,7 @@ fun SensorFellOffDialog(
                     val at = result.at
                     if (!saved && at != null && result.problem == null) {
                         saved = true // a double tap must not log the event twice
-                        onConfirm(at, note.ifBlank { null })
+                        onConfirm(at, note.ifBlank { null }, fellOut)
                     }
                 },
             ) { Text("Zapisz") }

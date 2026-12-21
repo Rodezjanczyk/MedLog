@@ -43,11 +43,21 @@ fun wearLabel(worn: Duration, planned: Int): String =
     "noszone ${worn.humanCoarse()} z ${planned / 24} dni"
 
 /** "Bez sensora od 14:05 (2 godz 10 min)"; with the date when it did not start today. */
-fun sensorGapLabel(since: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+fun sensorGapLabel(since: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+    gapLabel(pl.medlog.data.model.Category.CGM_SENSOR, since, now, zone)
+
+/** "Bez wkłucia od 14:05 (2 godz 10 min)" / "Bez sensora od …". */
+fun gapLabel(
+    category: pl.medlog.data.model.Category,
+    since: Instant,
+    now: Instant,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
+    val what = if (category == pl.medlog.data.model.Category.INFUSION_SET) "wkłucia" else "sensora"
     val start = since.atZone(zone)
     val from = start.format(if (start.toLocalDate() == now.atZone(zone).toLocalDate()) timeFmt else dateTimeFmt)
     val length = Duration.between(since, now).coerceAtLeast(Duration.ZERO)
-    return "Bez sensora od $from (${length.humanCoarse()})"
+    return "Bez $what od $from (${length.humanCoarse()})"
 }
 
 private fun plDni(n: Long): String {

@@ -5,7 +5,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /**
- * When a sensor fell off, as the user said it. Quick buttons, the minutes field and the date
+ * When a sensor fell off or a set was taken off, as the user said it. Quick buttons, the minutes field and the date
  * picker all set this one value. Pure — tested in DislodgeTimeTest.
  */
 sealed interface DislodgeTime {
@@ -18,10 +18,10 @@ sealed interface DislodgeTime {
     data object WithReplacement : DislodgeTime
 
     enum class Problem(val plLabel: String) {
-        MISSING("Wpisz, ile minut temu wypadł."),
-        BEFORE_APPLIED("To wcześniej niż założenie tego sensora."),
+        MISSING("Wpisz, ile minut temu."),
+        BEFORE_APPLIED("To wcześniej niż założenie."),
         IN_FUTURE("Ten czas jest w przyszłości."),
-        AFTER_REPLACEMENT("To później niż założenie nowego sensora."),
+        AFTER_REPLACEMENT("To później niż założenie nowego."),
     }
 
     /** [at] = the resolved time (null only when nothing was entered); save only if [problem] is null. */

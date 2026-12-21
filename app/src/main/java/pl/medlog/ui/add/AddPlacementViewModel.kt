@@ -193,9 +193,10 @@ class AddPlacementViewModel(
         if (saveStarted) return // double tap: the button disables only after recomposition
         val f = _form.value
         val profile = f.profile ?: return
-        // "X minutes ago" counts from this tap. Null = the previous one did not fall off.
+        // "X minutes ago" counts from this tap. Null = the previous one ends when the new one starts.
+        // The checkbox means "fell off" for a sensor and "taken off earlier" for a set.
         val fellOff = _previous.value
-            ?.takeIf { category == Category.CGM_SENSOR && _previousFellOff.value }
+            ?.takeIf { (category == Category.CGM_SENSOR || category == Category.INFUSION_SET) && _previousFellOff.value }
             ?.let { _fellOffTime.value.resolve(Instant.now(), it.appliedAt, f.appliedAt) }
         if (fellOff?.problem != null) return // the form shows the reason
         saveStarted = true
@@ -225,9 +226,11 @@ class AddPlacementViewModel(
                 photoHashes = f.photoHashes,
             )
             toClose.filter { it.id != newId }.forEach { old ->
-                val fellOffAt = fellOff?.at
-                if (fellOffAt != null) {
-                    repository.markDislodged(old.id, fellOffAt.coerceAtLeast(old.appliedAt), null)
+                val fellOffAt = fellOff?.at?.coerceAtLeast(old.appliedAt)
+                if (fellOffAt != null && category == Category.CGM_SENSOR) {
+                    repository.markDislodged(old.id, fellOffAt, null)
+                } else if (fellOffAt != null) {
+                    repository.markRemoved(old.id, fellOffAt, "Wymiana na nowe")
                 } else {
                     repository.markRemoved(old.id, f.appliedAt, "Wymiana na nowe")
                 }

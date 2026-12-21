@@ -58,4 +58,24 @@ class ProjectorDislodgedTest {
         assertEquals(replaced, rows.getValue("b").appliedAt)
         assertNull(rows.getValue("b").removedAt)
     }
+
+    @Test fun setTakenOffEarlier_reservoirStaysActive() {
+        val set = event(
+            EventType.PLACEMENT_APPLIED, "s", applied,
+            Payloads.applied("quickset", Category.INFUSION_SET, "Medtronic", "Quick-set", null, null, null, null,
+                BodySite.THIGH_LEFT, applied, 72, 12, null, null),
+        )
+        val res = event(
+            EventType.PLACEMENT_APPLIED, "r", applied,
+            Payloads.applied("res", Category.RESERVOIR, "Medtronic", "Zbiornik", null, null, null, null,
+                BodySite.OTHER, applied, 72, 0, null, null),
+        )
+        val rows = Projector.project(listOf(
+            set, res,
+            event(EventType.PLACEMENT_REMOVED, "s", logged, Payloads.removed(fell, null)),
+        )).placements.associateBy { it.id }
+        assertEquals(fell, rows.getValue("s").removedAt)
+        assertEquals(Outcome.SCHEDULED.name, rows.getValue("s").outcome)
+        assertNull(rows.getValue("r").removedAt)
+    }
 }

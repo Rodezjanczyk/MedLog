@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 import pl.medlog.data.MedlogRepository
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.Placement
-import pl.medlog.data.model.SensorGap
+import pl.medlog.data.model.WearGap
 import java.time.Instant
 
 class TodayViewModel(private val repository: MedlogRepository) : ViewModel() {
@@ -19,7 +19,9 @@ class TodayViewModel(private val repository: MedlogRepository) : ViewModel() {
         val infusionSet: Placement? = null,
         val sensor: Placement? = null,
         /** Set only when the last sensor fell off and no new one is worn yet. */
-        val sensorGap: SensorGap? = null,
+        val sensorGap: WearGap? = null,
+        /** Set when no infusion set is worn (after any end of the last one). */
+        val setGap: WearGap? = null,
         val otherActive: List<Placement> = emptyList(),
         val loaded: Boolean = false,
     )
@@ -30,7 +32,8 @@ class TodayViewModel(private val repository: MedlogRepository) : ViewModel() {
             State(
                 infusionSet = active.firstOrNull { it.category == Category.INFUSION_SET },
                 sensor = active.firstOrNull { it.category == Category.CGM_SENSOR },
-                sensorGap = SensorGap.of(all)?.takeIf { it.fellOff },
+                sensorGap = WearGap.of(all, Category.CGM_SENSOR)?.takeIf { it.showOnToday },
+                setGap = WearGap.of(all, Category.INFUSION_SET)?.takeIf { it.showOnToday },
                 otherActive = active.filter {
                     it.category != Category.INFUSION_SET && it.category != Category.CGM_SENSOR
                 },
@@ -41,5 +44,11 @@ class TodayViewModel(private val repository: MedlogRepository) : ViewModel() {
 
     fun sensorFellOff(id: String, at: Instant, note: String?) {
         viewModelScope.launch { repository.markDislodged(id, at, note) }
+    }
+
+    fun setTakenOff(id: String, at: Instant, note: String?, fellOut: Boolean) {
+        viewModelScope.launch {
+            if (fellOut) repository.markDislodged(id, at, note) else repository.markRemoved(id, at, note)
+        }
     }
 }

@@ -69,24 +69,32 @@ fun AddPlacementScreen(
         val fellOffOk = !fellOff ||
             previous?.let { fellOffTime.resolve(now, it.appliedAt, form.appliedAt).problem == null } ?: true
         previous?.let { old ->
-            if (old.category == pl.medlog.data.model.Category.CGM_SENSOR) {
+            val isSensor = old.category == pl.medlog.data.model.Category.CGM_SENSOR
+            if (isSensor || old.category == pl.medlog.data.model.Category.INFUSION_SET) {
                 androidx.compose.foundation.layout.Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     androidx.compose.material3.Checkbox(checked = fellOff, onCheckedChange = vm::setPreviousFellOff)
-                    Text("Poprzedni sensor wypadł (do reklamacji)", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (isSensor) "Poprzedni sensor wypadł (do reklamacji)" else "Poprzednie zdjęto wcześniej",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             Text(
-                if (fellOff) "Wymiana: obecny (${old.site.plLabel}) zapisze się jako „wypadło”. Raport reklamacyjny zrobisz w Historii."
+                if (fellOff && isSensor) "Wymiana: obecny (${old.site.plLabel}) zapisze się jako „wypadło”. Raport reklamacyjny zrobisz w Historii."
+                else if (fellOff) "Wymiana: obecne (${old.site.plLabel}) zapisze się jako zdjęte o podanej godzinie."
                 else "Wymiana: obecne (${old.site.plLabel}) zapisze się jako zdjęte planowo.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (fellOff) {
-                SectionCard("Kiedy wypadł") {
-                    DislodgeTimePicker(fellOffTime, vm::setFellOffTime, old.appliedAt, now, replacedAt = form.appliedAt)
+                SectionCard(if (isSensor) "Kiedy wypadł" else "Kiedy zdjęto") {
+                    DislodgeTimePicker(
+                        fellOffTime, vm::setFellOffTime, old.appliedAt, now, replacedAt = form.appliedAt,
+                        summaryLabel = if (isSensor) "Wypadł" else "Zdjęto",
+                    )
                 }
             }
         }
