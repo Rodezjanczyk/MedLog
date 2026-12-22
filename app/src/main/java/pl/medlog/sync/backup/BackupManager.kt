@@ -60,18 +60,23 @@ class BackupManager(
     suspend fun prepareImport(source: Uri, password: CharArray): PreparedImport = withContext(Dispatchers.IO) {
         val read = context.contentResolver.openInputStream(source)?.use { BackupFile.read(it, password, workDir) }
             ?: throw BackupException(BackupError.NOT_A_BACKUP)
-        val c = read.contents
-        val plan = MergeEngine.plan(
-            localEventIds = repository.eventIds(),
-            localPhotoHashes = photoStore.allHashes(),
-            localSettings = settingsStore.settings.first(),
-            localGtinLinks = gtinStore.learned(),
-            incomingEvents = c.events,
-            incomingPhotoHashes = c.photoHashes,
-            incomingSettings = c.settings,
-            incomingGtinLinks = c.gtinLinks,
-        )
-        PreparedImport(read, plan)
+        var planned = false
+        try {
+            val c = read.contents
+            val plan = MergeEngine.plan(
+                localEventIds = repository.eventIds(),
+                localPhotoHashes = photoStore.allHashes(),
+                localSettings = settingsStore.settings.first(),
+                localGtinLinks = gtinStore.learned(),
+                incomingEvents = c.events,
+                incomingPhotoHashes = c.photoHashes,
+                incomingSettings = c.settings,
+                incomingGtinLinks = c.gtinLinks,
+            )
+            PreparedImport(read, plan).also { planned = true }
+        } finally {
+            if (!planned) discardImport() // don't leave decrypted photos in the cache
+        }
     }
 
     /**

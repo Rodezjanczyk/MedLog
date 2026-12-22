@@ -58,4 +58,36 @@ class Gs1ParserTest {
         val r = Gs1Parser.parse("hello world")
         assert(r.isEmpty)
     }
+
+    @Test
+    fun `weight and size fields without separator do not swallow the lot`() {
+        // AI 31xx-36xx: 4-digit AI + 6 digits, no GS needed after it.
+        for (ai in listOf("3103", "3202", "3302", "3452", "3560", "3601")) {
+            val r = Gs1Parser.parse("0100763000000000" + ai + "001250" + "17271231" + "10ABC123")
+            assertEquals(ai, "ABC123", r.lot)
+            assertEquals(ai, "2027-12-31", r.expiryDate)
+            assertEquals(ai, "001250", r.fields[ai])
+        }
+    }
+
+    @Test
+    fun `location field without separator does not swallow the lot`() {
+        val r = Gs1Parser.parse("0100763000000000" + "4101234567890128" + "10ABC123" + GS + "21SN0007")
+        assertEquals("ABC123", r.lot)
+        assertEquals("SN0007", r.serial)
+        assertEquals("1234567890128", r.fields["410"])
+    }
+
+    @Test
+    fun `weight field followed by a separator still works`() {
+        val r = Gs1Parser.parse("0100763000000000" + "3103001250" + GS + "10ABC123")
+        assertEquals("ABC123", r.lot)
+    }
+
+    @Test
+    fun `cut off weight field keeps the fields before it`() {
+        val r = Gs1Parser.parse("0100763000000000" + "10ABC123" + GS + "310300")
+        assertEquals("00763000000000", r.gtin)
+        assertEquals("ABC123", r.lot)
+    }
 }
