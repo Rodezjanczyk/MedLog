@@ -46,7 +46,7 @@ object Gs1Parser {
             if (s[i] == GS) { i++; continue }
             val ai = readAi(s, i) ?: break
             i += ai.length
-            val len = fixedLen[ai]
+            val len = fixedLength(ai)
             val value: String
             if (len != null) {
                 if (i + len > s.length) break
@@ -80,11 +80,24 @@ object Gs1Parser {
         return s.trimStart(GS)
     }
 
-    /** AIs are 2 digits, or 3 when the leading digits are in a known 3-digit family. */
+    /**
+     * Fixed data length, or null for variable-length fields (they end at GS). Measures (31xx-36xx)
+     * and locations (41x) are fixed in GS1 too, so no GS has to follow them.
+     */
+    private fun fixedLength(ai: String): Int? = when {
+        ai.length == 4 -> 6
+        ai.startsWith("41") -> 13
+        else -> fixedLen[ai]
+    }
+
+    /** AIs are 2 digits, 3 in the known 3-digit families, 4 for measures (31xx-36xx). */
     private fun readAi(s: String, at: Int): String? {
         if (at + 2 > s.length) return null
         val two = s.substring(at, at + 2)
         val twoInt = two.toIntOrNull() ?: return null
+        if (twoInt in 31..36) {
+            return if (at + 4 <= s.length) s.substring(at, at + 4) else null
+        }
         val threeDigitFamily = twoInt in intArrayOf(24, 25, 39, 40, 41, 42, 43).toList()
         return if (threeDigitFamily && at + 3 <= s.length) s.substring(at, at + 3) else two
     }

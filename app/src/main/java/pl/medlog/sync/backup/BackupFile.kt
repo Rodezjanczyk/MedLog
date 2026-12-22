@@ -52,6 +52,13 @@ object BackupFile {
     const val FORMAT = 2
     const val ITERATIONS = 210_000
     const val CHUNK_SIZE = 1 shl 20
+
+    /**
+     * Upper limit for the count read from a file header: the header is not verified until the key
+     * exists, so a crafted file could otherwise keep the phone busy for hours. Raising
+     * [ITERATIONS] above this needs a new container version (older apps would call it damaged).
+     */
+    const val MAX_ITERATIONS = 2_000_000
     private const val CONTAINER_V1: Byte = 1
     private const val CONTAINER_V2: Byte = 2
     private val MAGIC_PREFIX = "MEDLOG".toByteArray(Charsets.US_ASCII)
@@ -206,7 +213,8 @@ object BackupFile {
 
     /**
      * Decrypts and unpacks a backup (container version 1 or 2) into [workDir] (cleared first;
-     * needs ~2× the file size free). Throws [BackupException].
+     * needs ~2× the file size free). Throws [BackupException], or the stream's / disk's IOException.
+     * Whatever goes wrong, nothing decrypted stays in [workDir].
      */
     fun read(input: InputStream, password: CharArray, workDir: File): ReadResult {
         val data = DataInputStream(input)
@@ -234,13 +242,32 @@ object BackupFile {
             val salt = Base64.getDecoder().decode(header.getString("salt"))
             val nonce = Base64.getDecoder().decode(header.getString("nonce"))
             require(nonce.size == NONCE_BYTES)
-            deriveKey(password, salt, header.getInt("iterations")) to nonce
+            val iterations = header.getInt("iterations")
+            require(iterations in 1..MAX_ITERATIONS)
+            deriveKey(password, salt, iterations) to nonce
         } catch (e: Exception) {
             throw BackupException(BackupError.CORRUPT)
         }
 
         workDir.deleteRecursively()
         workDir.mkdirs()
+        var done = false
+        try {
+            return decryptAndUnpack(data, container, header, key, nonce, prefix, workDir).also { done = true }
+        } finally {
+            if (!done) workDir.deleteRecursively() // also on a full disk, a lost stream or OutOfMemoryError
+        }
+    }
+
+    private fun decryptAndUnpack(
+        data: DataInputStream,
+        container: Byte,
+        header: JSONObject,
+        key: SecretKeySpec,
+        nonce: ByteArray,
+        prefix: ByteArray,
+        workDir: File,
+    ): ReadResult {
         val zipFile = File(workDir, "payload.zip")
         try {
             zipFile.outputStream().use { out ->
@@ -252,24 +279,17 @@ object BackupFile {
                     decryptV2(data, out, key, nonce, sha256(prefix), chunkSize)
                 }
             }
-        } catch (e: BackupException) {
-            workDir.deleteRecursively()
-            throw e
         } catch (e: GeneralSecurityException) { // includes AEADBadTagException
-            workDir.deleteRecursively()
             throw BackupException(BackupError.WRONG_PASSWORD_OR_CORRUPT)
         } catch (e: EOFException) {
-            workDir.deleteRecursively()
             throw BackupException(BackupError.WRONG_PASSWORD_OR_CORRUPT)
         }
 
         return try {
             unpack(zipFile, File(workDir, "photos"))
         } catch (e: BackupException) {
-            workDir.deleteRecursively()
             throw e
         } catch (e: Exception) {
-            workDir.deleteRecursively()
             throw BackupException(BackupError.CORRUPT)
         } finally {
             zipFile.delete()

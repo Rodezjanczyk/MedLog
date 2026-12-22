@@ -16,6 +16,8 @@ import pl.medlog.sync.backup.BackupFile
 import pl.medlog.sync.backup.WireEvent
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.security.SecureRandom
 import java.time.LocalDateTime
 
@@ -206,6 +208,51 @@ class BackupFileTest {
         assertEquals(events, c.events)
         assertEquals(contents.settings, c.settings)
         assertEquals(setOf(hashA, hashB), c.photoHashes)
+    }
+
+    // --- untrusted files and interrupted reads ---
+
+    /** Gives [bytes] up to [limit], then fails like a full disk or a lost cloud connection. */
+    private class BrokenStream(private val bytes: ByteArray, private val limit: Int) : InputStream() {
+        private var pos = 0
+        override fun read(): Int = if (pos >= limit) throw IOException("test: przerwane") else bytes[pos++].toInt() and 0xFF
+    }
+
+    @Test
+    fun interruptedRead_leavesNoDecryptedFile() {
+        val v1 = ByteArrayOutputStream().also { out ->
+            BackupFile.writeLegacyV1(out, password, contents, photo = { photoB.inputStream() }, iterations = 1_000)
+        }.toByteArray()
+        for (bytes in listOf(chunkedBytes(4096), v1)) {
+            val dir = tmp.newFolder()
+            try {
+                BackupFile.read(BrokenStream(bytes, bytes.size - 1_000), password, dir)
+                fail("expected IOException")
+            } catch (e: IOException) {
+                assertEquals("test: przerwane", e.message)
+            }
+            assertEquals(emptyList<File>(), dir.walk().filter { it.isFile }.toList())
+        }
+    }
+
+    private fun withIterations(n: Int): ByteArray {
+        val s = String(backupBytes(), Charsets.ISO_8859_1)
+        // The header length (last byte of the int at offset 7) grows with the extra digits.
+        return s.replaceFirst("\"iterations\":1000", "\"iterations\":$n").toByteArray(Charsets.ISO_8859_1)
+            .also { out -> val d = n.toString().length - 4; out[10] = (out[10] + d).toByte() }
+    }
+
+    @Test(timeout = 20_000)
+    fun absurdIterationCount_isRefusedAtOnce() {
+        assertFails(BackupError.CORRUPT) { read(withIterations(Int.MAX_VALUE)) }
+        assertFails(BackupError.CORRUPT) { read(withIterations(BackupFile.MAX_ITERATIONS + 1)) }
+    }
+
+    @Test
+    fun iterationLimit_leavesRoomAboveTheDefault() {
+        assertTrue(BackupFile.MAX_ITERATIONS >= 4 * BackupFile.ITERATIONS)
+        // Below the limit the header is accepted, so the edited (authenticated) header fails later, at decryption.
+        assertFails(BackupError.WRONG_PASSWORD_OR_CORRUPT) { read(withIterations(2_000)) }
     }
 
     /** Offsets of v2 frames (flag byte), walking from just after the header. */
