@@ -92,7 +92,7 @@ Stages 1–4 and 7 (public 780G version) are done; 5 (Nearby sync) is dropped. O
 - REF/GTIN for Simplera Sync, Instinct, Silhouette, Sure-T, Mio Advance, Extended: add to `SeedProfiles` /
   `SeedGtins` / `ProfileMatcher.byRef` when users send labels (only confirmed values — never guess a REF).
 - Releases: `scripts/release.sh` on `main` (key only in local `keystore/`, pinned cert fingerprint, APK on the `apk` branch).
-- `strings.xml` extraction (Polish only today); `PLACEMENT_EDITED` UI.
+- `strings.xml` extraction (Polish only today).
 
 ## Conventions
 - Small, reviewable PRs. When a stage finishes, update SPEC.md §13 and the README status table.
