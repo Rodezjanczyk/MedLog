@@ -20,12 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.medlog.data.model.Category
 import pl.medlog.data.model.StatsPeriod
 import pl.medlog.data.model.WearStats
 import pl.medlog.ui.common.EmptyState
 import pl.medlog.ui.common.LabeledValue
 import pl.medlog.ui.common.SectionCard
-import pl.medlog.ui.format.countWithShare
 import pl.medlog.ui.format.humanCoarse
 import pl.medlog.ui.format.siteStatsLabel
 import pl.medlog.ui.medlogViewModel
@@ -71,7 +71,9 @@ fun StatsScreen(modifier: Modifier = Modifier) {
                 items(shown, key = { "${it.category}/${it.model.lowercase()}" }) { ProductStatsCard(it) }
                 item {
                     Text(
-                        "Liczą się tylko wkłucia i sensory już zdjęte, według zapisanych godzin. " +
+                        "Liczą się tylko zdjęte wkłucia i sensory. Czas liczony jest do zapisanego zdjęcia " +
+                            "albo do założenia następnego, a dla sensora najwyżej do terminu. " +
+                            "„Noszone do terminu” to zwykła wymiana po co najmniej 90% planowanego czasu. " +
                             "Problemy to wypadnięcia i awarie.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -87,11 +89,11 @@ private fun ProductStatsCard(s: WearStats) {
     SectionCard(title = s.model) {
         Column {
             Text(
-                "${s.category.plLabel} · średni czas noszenia",
+                "${s.category.plLabel} · zwykle noszone",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(s.average?.humanCoarse() ?: "—", style = MaterialTheme.typography.headlineSmall)
+            Text(s.typical?.humanCoarse() ?: "—", style = MaterialTheme.typography.headlineSmall)
             Text(
                 "plan wymiany: co ${s.plannedWear.humanCoarse()}",
                 style = MaterialTheme.typography.bodySmall,
@@ -100,21 +102,21 @@ private fun ProductStatsCard(s: WearStats) {
         }
         if (s.fewEntries) {
             Text(
-                "Na razie mało wpisów, średnia może się jeszcze zmienić.",
+                "Na razie mało wpisów, wynik może się jeszcze zmienić.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        LabeledValue("Najkrócej", s.shortest?.humanCoarse())
-        LabeledValue("Najdłużej", s.longest?.humanCoarse())
+        LabeledValue("Noszone do terminu", "${s.reachedPlan} z ${s.count}")
+        // A sensor's longest time is just its declared limit, so it would say nothing.
+        if (s.category == Category.INFUSION_SET) LabeledValue("Najdłużej", s.longest?.humanCoarse())
 
         HorizontalDivider()
         LabeledValue("Razem zdjętych", s.count.toString())
-        LabeledValue("Planowo", countWithShare(s.removedAsPlanned, s.count))
-        LabeledValue("Wypadło", countWithShare(s.fellOff, s.count))
-        LabeledValue("Awaria", countWithShare(s.failed, s.count))
-        s.averageToProblem?.let { LabeledValue("Średnio do problemu", it.humanCoarse()) }
-        if (s.withReaction > 0) LabeledValue("Z odczynem skóry", countWithShare(s.withReaction, s.count))
+        LabeledValue("Zwykła wymiana", s.usualChange.toString())
+        LabeledValue("Wypadło", s.fellOff.toString())
+        LabeledValue("Awaria", s.failed.toString())
+        if (s.withReaction > 0) LabeledValue("Z odczynem skóry", s.withReaction.toString())
 
         HorizontalDivider()
         Text("Miejsca", style = MaterialTheme.typography.titleSmall)

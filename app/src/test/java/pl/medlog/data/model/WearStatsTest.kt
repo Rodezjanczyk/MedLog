@@ -36,10 +36,14 @@ class WearStatsTest {
 
     private fun h(hours: Long) = Duration.ofHours(hours)
 
-    @Test fun averageShortestLongest() {
+    @Test fun typicalIsTheMedian() {
+        assertEquals(h(71), stats(set("a", 70), set("b", 72)).single().typical)
+        // One never closed on time does not move it.
+        assertEquals(h(72), stats(set("a", 70), set("b", 72), set("forgotten", 260)).single().typical)
+    }
+
+    @Test fun longestAndPlan() {
         val s = stats(sensor("a", 168), sensor("b", 160), sensor("c", 50, Outcome.DISLODGED)).single()
-        assertEquals(h(126), s.average)
-        assertEquals(h(50), s.shortest)
         assertEquals(h(168), s.longest)
         assertEquals(h(168), s.plannedWear)
         assertEquals(3, s.count)
@@ -51,18 +55,26 @@ class WearStatsTest {
         assertTrue(stats().isEmpty())
     }
 
-    @Test fun howTheyEnded_andTimeToProblem() {
+    @Test fun sensorClosedLate_isCappedAtItsLimit_setIsNot() {
+        val s = stats(sensor("late", 216), set("late set", 100))
+        assertEquals(h(100), s[0].longest)
+        assertEquals(h(168), s[1].longest)
+        assertEquals(h(168), s[1].typical)
+    }
+
+    @Test fun reachedPlan_usualChangeAfter90PercentOfOwnWearTime() {
+        // 90% of 72 h = 64.8 h
+        assertEquals(1, stats(set("a", 65), set("b", 64), set("c", 72, Outcome.FAILED)).single().reachedPlan)
+        assertEquals(1, stats(set("a", 72), set("b", 72).copy(wearHours = 168)).single().reachedPlan)
+    }
+
+    @Test fun howTheyEnded() {
         val s = stats(
             sensor("a", 168), sensor("b", 20, Outcome.DISLODGED), sensor("c", 40, Outcome.FAILED), sensor("d", 168),
         ).single()
-        assertEquals(2, s.removedAsPlanned)
+        assertEquals(2, s.usualChange)
         assertEquals(1, s.fellOff)
         assertEquals(1, s.failed)
-        assertEquals(h(30), s.averageToProblem)
-    }
-
-    @Test fun noProblems_noTimeToProblem() {
-        assertNull(stats(sensor("a", 168)).single().averageToProblem)
     }
 
     @Test fun setsFirst_eachProductSeparately_newestProductFirst() {
@@ -73,7 +85,7 @@ class WearStatsTest {
             set("ext", 160, applied = later).copy(model = "MiniMed Extended", wearHours = 168),
         )
         assertEquals(listOf("MiniMed Extended", "MiniMed Quick-set", "Guardian 4 Sensor"), s.map { it.model })
-        assertEquals(h(70), s[1].average)
+        assertEquals(h(70), s[1].typical)
     }
 
     @Test fun sameNameWithOtherCaseOrSpaces_isOneProduct() {
@@ -89,20 +101,19 @@ class WearStatsTest {
     }
 
     @Test fun period_countsByRemovalTime() {
-        val removed31DaysAgo = sensor("old", 168, applied = now.minus(Duration.ofDays(38)))
-        val removed29DaysAgo = sensor("new", 168, applied = now.minus(Duration.ofDays(36)))
-        val exactly30 = sensor("edge", 168, applied = now.minus(Duration.ofDays(37)))
-        val all = arrayOf(removed31DaysAgo, removed29DaysAgo, exactly30)
-        assertEquals(2, stats(*all, period = StatsPeriod.LAST_30).single().count)
-        assertEquals(3, stats(*all, period = StatsPeriod.LAST_90).single().count)
+        val removed91DaysAgo = sensor("old", 168, applied = now.minus(Duration.ofDays(98)))
+        val removed89DaysAgo = sensor("new", 168, applied = now.minus(Duration.ofDays(96)))
+        val exactly90 = sensor("edge", 168, applied = now.minus(Duration.ofDays(97)))
+        val all = arrayOf(removed91DaysAgo, removed89DaysAgo, exactly90)
+        assertEquals(2, stats(*all, period = StatsPeriod.LAST_90).single().count)
+        assertEquals(3, stats(*all, period = StatsPeriod.ALL).single().count)
     }
 
-    @Test fun removedBeforeApplied_isCountedButNotAveraged() {
+    @Test fun removedBeforeApplied_isCountedButItsTimeIsNot() {
         val s = stats(sensor("a", 100), sensor("typo", -5)).single()
         assertEquals(2, s.count)
-        assertEquals(h(100), s.average)
-        assertEquals(h(100), s.shortest)
-        assertNull(stats(sensor("typo", -5)).single().average)
+        assertEquals(h(100), s.typical)
+        assertNull(stats(sensor("typo", -5)).single().typical)
     }
 
     @Test fun reactions_onlyOfFinishedOnesOfThisProduct() {
@@ -111,7 +122,7 @@ class WearStatsTest {
         assertEquals(1, s[1].withReaction)
     }
 
-    @Test fun sites_mostUsedFirst_withOwnAverageAndProblems() {
+    @Test fun sites_mostUsedFirst_withProblems() {
         val sites = stats(
             sensor("a", 100, site = BodySite.ARM_LEFT),
             sensor("b", 160, site = BodySite.ARM_RIGHT),
@@ -119,8 +130,8 @@ class WearStatsTest {
         ).single().sites
         assertEquals(
             listOf(
-                WearStats.SiteStats(BodySite.ARM_RIGHT, 2, h(90), 1),
-                WearStats.SiteStats(BodySite.ARM_LEFT, 1, h(100), 0),
+                WearStats.SiteStats(BodySite.ARM_RIGHT, 2, 1),
+                WearStats.SiteStats(BodySite.ARM_LEFT, 1, 0),
             ),
             sites,
         )

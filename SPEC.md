@@ -151,9 +151,12 @@ a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
    - „**Generuj log reklamacyjny**".
 
    **Statystyki** (osobna zakładka, `data/model/WearStats.kt`)
-   - Karta na produkt: średni, najkrótszy i najdłuższy czas noszenia, plan wymiany; ile zdjęto planowo / wypadło / awaria,
-     średni czas do wypadnięcia lub awarii, odczyny; to samo w skrócie dla każdego miejsca na ciele.
-   - Okres: wszystko / 90 dni / 30 dni (liczy się dzień zdjęcia). Tylko elementy zdjęte, bez zbiorników. Wyliczane, nie zapisywane.
+   - Karta na produkt: „zwykle noszone” (mediana) i plan wymiany; ile noszono do terminu (zwykła wymiana po ≥ 90% planu),
+     najdłużej (tylko wkłucia); ile zdjęto zwykle / wypadło / awaria, odczyny; dla miejsc na ciele liczba użyć i problemów.
+   - Czas = do zapisanego zdjęcia albo założenia następnego. Sensor kończy się sam, a zamyka go zwykle dopiero następny,
+     więc przy zwykłej wymianie liczy się najwyżej do terminu.
+   - Bez procentów i bez średnich dla miejsc: przy kilku wpisach to szum, a brzmiałoby jak porada (ocena 2026-12-22).
+   - Okres: wszystko / 90 dni (liczy się dzień zdjęcia). Tylko elementy zdjęte, bez zbiorników. Wyliczane, nie zapisywane.
 
 5. **Reklamacje**
    - Lista wygenerowanych zgłoszeń + szybkie utworzenie z listy awarii.
