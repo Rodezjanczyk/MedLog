@@ -22,6 +22,18 @@ object Projector {
     private class Acc(
         var row: PlacementProjection,
         val events: MutableList<PlacementEventProjection> = mutableListOf(),
+    ) {
+        fun replaceLast(
+            match: (PlacementEventProjection) -> Boolean,
+            change: (PlacementEventProjection) -> PlacementEventProjection,
+        ) {
+            val i = events.indexOfLast(match)
+            if (i >= 0) events[i] = change(events[i])
+        }
+    }
+
+    private val CLOSING = setOf(
+        EventType.PLACEMENT_REMOVED.name, EventType.PLACEMENT_FAILED.name, EventType.PLACEMENT_DISLODGED.name,
     )
 
     fun project(ordered: List<EventEntity>): Result {
@@ -58,7 +70,7 @@ object Projector {
                         photoHashesCsv = p.stringList("photoHashes").joinToString(",").ifEmpty { null },
                     )
                     acc[e.entityId] = Acc(row).also {
-                        it.events += timeline(e, type, note = row.note)
+                        it.events += timeline(e, type, at = appliedAt, note = row.note)
                     }
                 }
 
@@ -72,24 +84,38 @@ object Projector {
 
                 EventType.PLACEMENT_EDITED -> {
                     val a = acc[e.entityId] ?: continue
-                    var r = a.row
+                    val before = a.row
+                    var r = before
+                    p.strOrNull("profileId")?.let { r = r.copy(profileId = it) }
+                    p.strOrNull("manufacturer")?.let { r = r.copy(manufacturer = it) }
                     p.strOrNull("model")?.let { r = r.copy(model = it) }
-                    p.strOrNull("refNumber")?.let { r = r.copy(refNumber = it) }
-                    p.strOrNull("lot")?.let { r = r.copy(lot = it) }
-                    p.strOrNull("serialNumber")?.let { r = r.copy(serialNumber = it) }
-                    p.strOrNull("expiryDate")?.let { r = r.copy(expiryDate = it) }
                     p.strOrNull("site")?.let { r = r.copy(site = it) }
-                    if (p.has("appliedAt") && !p.isNull("appliedAt")) {
-                        val at = p.longOr("appliedAt", r.appliedAt)
-                        r = r.copy(appliedAt = at, plannedChangeAt = at + r.wearHours * 3_600_000L)
-                    }
-                    if (p.has("wearHours") && !p.isNull("wearHours")) {
-                        val w = p.intOr("wearHours", r.wearHours)
-                        r = r.copy(wearHours = w, plannedChangeAt = r.appliedAt + w * 3_600_000L)
-                    }
-                    p.strOrNull("note")?.let { r = r.copy(note = it) }
+                    // Optional fields: an explicit null clears the value, a missing key leaves it alone.
+                    if (p.has("refNumber")) r = r.copy(refNumber = p.strOrNull("refNumber"))
+                    if (p.has("lot")) r = r.copy(lot = p.strOrNull("lot"))
+                    if (p.has("serialNumber")) r = r.copy(serialNumber = p.strOrNull("serialNumber"))
+                    if (p.has("expiryDate")) r = r.copy(expiryDate = p.strOrNull("expiryDate"))
+                    if (p.has("note")) r = r.copy(note = p.strOrNull("note"))
+                    val appliedAt = p.longOr("appliedAt", r.appliedAt)
+                    val wearHours = p.intOr("wearHours", r.wearHours)
+                    r = r.copy(
+                        appliedAt = appliedAt,
+                        wearHours = wearHours,
+                        plannedChangeAt = appliedAt + wearHours * 3_600_000L,
+                        // Moves the end of a closed placement; never closes a worn one.
+                        removedAt = r.removedAt?.let { p.longOr("removedAt", it) },
+                    )
                     a.row = r
-                    a.events += timeline(e, type)
+                    // The timeline (and the warranty report built from it) shows the corrected values.
+                    if (r.appliedAt != before.appliedAt || r.note != before.note) {
+                        a.replaceLast({ it.type == EventType.PLACEMENT_APPLIED.name }) {
+                            it.copy(at = r.appliedAt, note = r.note)
+                        }
+                    }
+                    r.removedAt?.takeIf { it != before.removedAt }?.let { end ->
+                        a.replaceLast({ it.type in CLOSING && it.outcome == r.outcome }) { it.copy(at = end) }
+                    }
+                    a.events += timeline(e, type, note = EditDiff.encode(before, r))
                 }
 
                 EventType.PLACEMENT_REMOVED -> {

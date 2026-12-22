@@ -48,6 +48,7 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.first
 import pl.medlog.ui.add.AddPlacementScreen
 import pl.medlog.ui.detail.PlacementDetailScreen
+import pl.medlog.ui.edit.EditPlacementScreen
 import pl.medlog.ui.history.HistoryScreen
 import pl.medlog.ui.scan.ScanScreen
 import pl.medlog.ui.settings.SettingsScreen
@@ -112,6 +113,7 @@ private fun MedlogRoot() {
         currentRoute?.startsWith("setup") == true -> "Mój sprzęt"
         currentRoute?.startsWith("add/") == true -> "Nowy wpis"
         currentRoute?.startsWith("detail/") == true -> "Szczegóły"
+        currentRoute?.startsWith("edit/") == true -> "Popraw wpis"
         currentRoute == "scan" -> "Skanowanie etykiety"
         else -> "MedLog"
     }
@@ -196,7 +198,16 @@ private fun MedlogRoot() {
                         )
                     }
                     composable("detail/{id}") { entry ->
-                        PlacementDetailScreen(placementId = entry.arguments?.getString("id").orEmpty())
+                        PlacementDetailScreen(
+                            placementId = entry.arguments?.getString("id").orEmpty(),
+                            onEdit = { id -> nav.navigate("edit/$id") { launchSingleTop = true } },
+                        )
+                    }
+                    composable("edit/{id}") { entry ->
+                        EditPlacementScreen(
+                            placementId = entry.arguments?.getString("id").orEmpty(),
+                            onSaved = { nav.popBackStack() },
+                        )
                     }
                 }
             }

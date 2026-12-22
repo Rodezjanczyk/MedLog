@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.medlog.data.core.EditDiff
 import pl.medlog.data.model.Category
 import pl.medlog.data.model.DislodgeTime
 import pl.medlog.data.model.EventType
@@ -56,6 +57,7 @@ import pl.medlog.ui.common.rememberNow
 import pl.medlog.ui.rememberContainer
 import pl.medlog.ui.format.countdownLabel
 import pl.medlog.ui.format.formatDateTime
+import pl.medlog.ui.format.plLabel
 import pl.medlog.ui.format.wearLabel
 import pl.medlog.ui.medlogViewModel
 import java.time.Instant
@@ -64,6 +66,7 @@ import java.time.Instant
 @Composable
 fun PlacementDetailScreen(
     placementId: String,
+    onEdit: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val vm: PlacementDetailViewModel = medlogViewModel(placementId)
@@ -121,6 +124,7 @@ fun PlacementDetailScreen(
             LabeledValue("Ważność", p.expiryDate)
             p.note?.let { LabeledValue("Notatka", it) }
             p.barcodeRaw?.let { LabeledValue("Kod kreskowy", it) }
+            OutlinedButton(onClick = { onEdit(p.id) }, modifier = Modifier.fillMaxWidth()) { Text("Popraw dane") }
         }
 
         SectionCard("Zdjęcia") {
@@ -272,14 +276,18 @@ private fun TimelineRow(entry: TimelineEntry) {
         EventType.PLACEMENT_DISLODGED -> "Wypadło"
         EventType.PLACEMENT_SITE_REACTION -> "Odczyn"
         EventType.PLACEMENT_NOTE -> "Notatka"
-        EventType.PLACEMENT_EDITED -> "Zmiana danych"
+        EventType.PLACEMENT_EDITED -> "Poprawiono dane"
         EventType.PLACEMENT_PHOTO_ADDED -> "Zdjęcie"
         EventType.PROFILE_UPSERTED -> "Profil"
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("${entry.at.formatDateTime()} — $label", style = MaterialTheme.typography.bodyMedium)
-        val note = if (entry.type == EventType.PLACEMENT_PHOTO_ADDED) PhotoKind.fromKey(entry.note).plLabel else entry.note
-        listOfNotNull(entry.symptom, entry.deviceMessage, note).forEach {
+        val notes = when (entry.type) {
+            EventType.PLACEMENT_PHOTO_ADDED -> listOf(PhotoKind.fromKey(entry.note).plLabel)
+            EventType.PLACEMENT_EDITED -> EditDiff.decode(entry.note).map { it.plLabel() }
+            else -> listOfNotNull(entry.note)
+        }
+        (listOfNotNull(entry.symptom, entry.deviceMessage) + notes).forEach {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

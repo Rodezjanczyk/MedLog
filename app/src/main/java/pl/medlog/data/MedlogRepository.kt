@@ -183,30 +183,41 @@ class MedlogRepository(
     suspend fun addNote(id: String, text: String, at: Instant = Instant.now()) =
         append(EventType.PLACEMENT_NOTE, id, Payloads.note(at.toEpochMilli(), text))
 
-    suspend fun editPlacement(id: String, fields: Map<String, String?>) =
-        append(EventType.PLACEMENT_EDITED, id, Payloads.edited(fields))
+    /** Corrections by placement id (see PlacementEdit.changes), saved together or not at all. */
+    suspend fun editPlacements(changes: Map<String, Map<String, Any?>>) {
+        if (changes.isEmpty()) return
+        appendAll(changes.map { (id, fields) -> NewEvent(EventType.PLACEMENT_EDITED, id, Payloads.edited(fields)) })
+    }
 
     // --- internals ---
 
-    private suspend fun append(type: EventType, entityId: String, payloadJson: String) {
+    private class NewEvent(val type: EventType, val entityId: String, val payloadJson: String)
+
+    private suspend fun append(type: EventType, entityId: String, payloadJson: String) =
+        appendAll(listOf(NewEvent(type, entityId, payloadJson)))
+
+    private suspend fun appendAll(added: List<NewEvent>) {
         writeLock.withLock {
             val deviceId = ensureDeviceId()
             db.withTransaction {
                 val meta = events.deviceMeta() ?: DeviceMetaEntity(0, deviceId, 0)
-                val nextSeq = meta.lastSeq + 1
-                events.insert(
-                    EventEntity(
-                        id = Ulid.next(),
-                        deviceId = deviceId,
-                        deviceSeq = nextSeq,
-                        createdAt = System.currentTimeMillis(),
-                        type = type.name,
-                        entityType = ENTITY_PLACEMENT,
-                        entityId = entityId,
-                        payloadJson = payloadJson,
-                    ),
-                )
-                events.putDeviceMeta(meta.copy(deviceId = deviceId, lastSeq = nextSeq))
+                var seq = meta.lastSeq
+                for (e in added) {
+                    seq++
+                    events.insert(
+                        EventEntity(
+                            id = Ulid.next(),
+                            deviceId = deviceId,
+                            deviceSeq = seq,
+                            createdAt = System.currentTimeMillis(),
+                            type = e.type.name,
+                            entityType = ENTITY_PLACEMENT,
+                            entityId = e.entityId,
+                            payloadJson = e.payloadJson,
+                        ),
+                    )
+                }
+                events.putDeviceMeta(meta.copy(deviceId = deviceId, lastSeq = seq))
             }
             rebuildLocked()
         }

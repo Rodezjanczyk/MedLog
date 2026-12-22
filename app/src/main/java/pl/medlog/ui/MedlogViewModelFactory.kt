@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import pl.medlog.di.AppContainer
 import pl.medlog.ui.add.AddPlacementViewModel
 import pl.medlog.ui.detail.PlacementDetailViewModel
+import pl.medlog.ui.edit.EditPlacementViewModel
 import pl.medlog.ui.history.HistoryViewModel
 import pl.medlog.ui.scan.ScanViewModel
 import pl.medlog.ui.settings.BackupViewModel
@@ -29,6 +30,9 @@ class MedlogViewModelFactory(
 
         modelClass.isAssignableFrom(PlacementDetailViewModel::class.java) ->
             PlacementDetailViewModel(container.repository, arg.orEmpty())
+
+        modelClass.isAssignableFrom(EditPlacementViewModel::class.java) ->
+            EditPlacementViewModel(container.repository, container.settingsStore, arg.orEmpty())
 
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
             SettingsViewModel(container.settingsStore, container.reminderScheduler)

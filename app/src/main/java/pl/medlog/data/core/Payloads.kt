@@ -81,7 +81,8 @@ object Payloads {
         put("text", text)
     }.toString()
 
-    fun edited(fields: Map<String, String?>): String = JSONObject().apply {
+    /** Only the corrected fields; an explicit null clears an optional one. */
+    fun edited(fields: Map<String, Any?>): String = JSONObject().apply {
         for ((k, v) in fields) put(k, v ?: JSONObject.NULL)
     }.toString()
 

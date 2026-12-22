@@ -149,6 +149,8 @@ a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
    - Wszystkie pola, zdjęcia, timeline zdarzeń.
    - Akcje: „Zdjęto (planowo)", „**Zgłoś awarię**", „Wypadło", „Odczyn w miejscu wkłucia", „Dodaj notatkę/zdjęcie".
    - „**Generuj log reklamacyjny**".
+   - **„Popraw dane”** → ekran „Popraw wpis”: miejsce, czas założenia i zdjęcia, produkt, czas noszenia, LOT, SN, ważność, notatka.
+     W historii wpisu zostaje „Poprawiono dane” z „było → jest”.
 
 5. **Reklamacje**
    - Lista wygenerowanych zgłoszeń + szybkie utworzenie z listy awarii.
@@ -419,6 +421,14 @@ app/src/main/java/.../medlog/
 - **Wkłucie (2026-12-21):** „Zdjęto wkłucie” zapisuje `PLACEMENT_REMOVED` albo, przy „Wypadło”, `PLACEMENT_DISLODGED`.
   Karta „Bez wkłucia od…” po każdym zakończeniu ostatniego wkłucia (`data/model/WearGap.kt`, dawniej `SensorGap`).
   „Wymień na nowe” dla wkłucia: „Poprzednie zdjęto wcześniej” + „Kiedy zdjęto”. Zbiornik zostaje aktywny, jak dotąd.
+
+**Ustalone (siódma runda, 2026-12-22) — poprawianie wpisów:**
+- Poprawka to `PLACEMENT_EDITED` tylko ze zmienionymi polami; pierwotne zdarzenia zostają. Jawny `null` czyści pole opcjonalne.
+  Nowe opcjonalne pola: `profileId`, `manufacturer`, `removedAt`. Bez migracji Room (`data/model/PlacementEdit.kt`, `data/core/EditDiff.kt`).
+- `removedAt` przesuwa koniec zakończonego wpisu, ale nigdy nie kończy noszonego. Raport reklamacyjny liczy czas z poprawionych dat.
+- Zmiana daty założenia przesuwa też wpisy zapisane razem z tym (koniec poprzedniego, zbiornik); można to odznaczyć.
+- „Założono” w historii wpisu pokazuje czas założenia, a nie czas zapisania wpisu.
+- Poza zakresem: usuwanie wpisów, zmiana rodzaju (wkłucie ↔ sensor), zmiana sposobu zakończenia i cofanie zakończenia.
 
 ---
 
