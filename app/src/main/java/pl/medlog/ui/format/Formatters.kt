@@ -69,3 +69,14 @@ private fun plDni(n: Long): String {
         else -> "dni"
     }
 }
+
+/** "2 (14%)"; a plain "0" when there are none. */
+fun countWithShare(n: Int, total: Int): String =
+    if (n == 0 || total == 0) "$n" else "$n (${Math.round(100.0 * n / total)}%)"
+
+/** "5 razy, średnio 2 dni 20 godz, problemy: 1" — problems = fell off or failed. */
+fun siteStatsLabel(s: pl.medlog.data.model.WearStats.SiteStats): String = listOfNotNull(
+    if (s.count == 1) "1 raz" else "${s.count} razy",
+    s.average?.let { "średnio ${it.humanCoarse()}" },
+    s.problems.takeIf { it > 0 }?.let { "problemy: $it" },
+).joinToString(", ")

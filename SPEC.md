@@ -150,6 +150,11 @@ a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
    - Akcje: „Zdjęto (planowo)", „**Zgłoś awarię**", „Wypadło", „Odczyn w miejscu wkłucia", „Dodaj notatkę/zdjęcie".
    - „**Generuj log reklamacyjny**".
 
+   **Statystyki** (osobna zakładka, `data/model/WearStats.kt`)
+   - Karta na produkt: średni, najkrótszy i najdłuższy czas noszenia, plan wymiany; ile zdjęto planowo / wypadło / awaria,
+     średni czas do wypadnięcia lub awarii, odczyny; to samo w skrócie dla każdego miejsca na ciele.
+   - Okres: wszystko / 90 dni / 30 dni (liczy się dzień zdjęcia). Tylko elementy zdjęte, bez zbiorników. Wyliczane, nie zapisywane.
+
 5. **Reklamacje**
    - Lista wygenerowanych zgłoszeń + szybkie utworzenie z listy awarii.
    - Udostępnij PDF / skopiuj tekst / udostępnij ze zdjęciami.
@@ -342,7 +347,7 @@ app/src/main/java/.../medlog/
    - **Format v2 (od 1.0.1):** szyfrowanie porcjami po 1 MB (GCM na Androidzie buforuje całą wiadomość — przy dużych
      kopiach brakowało pamięci). Pliki v1 z wersji 1.0.0 nadal się importują. Opis: `BackupFile.kt`.
 5. ~~**Synchronizacja Nearby**~~ — **porzucone** (decyzja właściciela, 2026-11-27). Dane między telefonami przenosi kopia `.medlog`.
-6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (np. średni czas do awarii sensora), R8/minify (mniejszy APK).
+6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (✅ 2026-12-22, §4), R8/minify (mniejszy APK).
 7. **Wersja publiczna dla użytkowników 780G w Polsce** — ✅ **gotowe** (2026-11-30), szczegóły i odstępstwa w §15.7. Do zrobienia przez właściciela: klucz podpisu + sekrety, pierwszy tag.
 
 ### Odstępstwa od pierwotnego planu (etap 1)
