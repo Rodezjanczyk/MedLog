@@ -69,3 +69,9 @@ private fun plDni(n: Long): String {
         else -> "dni"
     }
 }
+
+/** "5 razy, problemy: 1" — problems = fell off or failed. */
+fun siteStatsLabel(s: pl.medlog.data.model.WearStats.SiteStats): String = listOfNotNull(
+    if (s.count == 1) "1 raz" else "${s.count} razy",
+    s.problems.takeIf { it > 0 }?.let { "problemy: $it" },
+).joinToString(", ")

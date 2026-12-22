@@ -43,7 +43,7 @@ Jeśli masz pudełko, zgłoś w Issues zdjęcie etykiety (bez danych osobowych).
 | 3 | Raport reklamacyjny PDF + zdjęcia | **gotowe** (sprawdzone na S23 Ultra) |
 | 4 | Zaszyfrowana kopia `.medlog` (eksport/import) | **gotowe** (sprawdzone na S23 Ultra) |
 | 5 | Synchronizacja Nearby | **porzucone** — dane przenosi kopia `.medlog` |
-| 6 | Szlif: rotacja miejsc, statystyki | częściowo (podpowiedź miejsca) |
+| 6 | Szlif: rotacja miejsc, statystyki | częściowo (podpowiedź miejsca, statystyki — sprawdzone na emulatorze) |
 | 7 | Wersja publiczna 780G: „Mój sprzęt”, zbiorniki, Android 8+, duża czcionka, tablety, wydania APK | **gotowe** — patrz SPEC §15 |
 | 1.1 | „Wypadł sensor” i „Zdjęto wkłucie” na ekranie Dziś, przerwa „Bez sensora / wkłucia od…” | **gotowe** (sprawdzone na emulatorze) |
 | — | Poprawianie zapisanych wpisów („Popraw dane” w szczegółach) | **gotowe**, jeszcze niewydane (sprawdzone na emulatorze) |

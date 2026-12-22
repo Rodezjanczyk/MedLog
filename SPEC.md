@@ -152,6 +152,14 @@ a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
    - **„Popraw dane”** → ekran „Popraw wpis”: miejsce, czas założenia i zdjęcia, produkt, czas noszenia, LOT, SN, ważność, notatka.
      W historii wpisu zostaje „Poprawiono dane” z „było → jest”.
 
+   **Statystyki** (osobna zakładka, `data/model/WearStats.kt`)
+   - Karta na produkt: „zwykle noszone” (mediana) i plan wymiany; ile noszono do terminu (zwykła wymiana po ≥ 90% planu),
+     najdłużej (tylko wkłucia); ile zdjęto zwykle / wypadło / awaria, odczyny; dla miejsc na ciele liczba użyć i problemów.
+   - Czas = do zapisanego zdjęcia albo założenia następnego. Sensor kończy się sam, a zamyka go zwykle dopiero następny,
+     więc przy zwykłej wymianie liczy się najwyżej do terminu.
+   - Bez procentów i bez średnich dla miejsc: przy kilku wpisach to szum, a brzmiałoby jak porada (ocena 2026-12-22).
+   - Okres: wszystko / 90 dni (liczy się dzień zdjęcia). Tylko elementy zdjęte, bez zbiorników. Wyliczane, nie zapisywane.
+
 5. **Reklamacje**
    - Lista wygenerowanych zgłoszeń + szybkie utworzenie z listy awarii.
    - Udostępnij PDF / skopiuj tekst / udostępnij ze zdjęciami.
@@ -344,7 +352,7 @@ app/src/main/java/.../medlog/
    - **Format v2 (od 1.0.1):** szyfrowanie porcjami po 1 MB (GCM na Androidzie buforuje całą wiadomość — przy dużych
      kopiach brakowało pamięci). Pliki v1 z wersji 1.0.0 nadal się importują. Opis: `BackupFile.kt`.
 5. ~~**Synchronizacja Nearby**~~ — **porzucone** (decyzja właściciela, 2026-11-27). Dane między telefonami przenosi kopia `.medlog`.
-6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (np. średni czas do awarii sensora), R8/minify (mniejszy APK).
+6. **Szlif** — rotacja miejsc wkłucia, edycja profili produktów, statystyki (✅ 2026-12-22, §4), R8/minify (mniejszy APK).
 7. **Wersja publiczna dla użytkowników 780G w Polsce** — ✅ **gotowe** (2026-11-30), szczegóły i odstępstwa w §15.7. Do zrobienia przez właściciela: klucz podpisu + sekrety, pierwszy tag.
 
 ### Odstępstwa od pierwotnego planu (etap 1)

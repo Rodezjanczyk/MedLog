@@ -70,6 +70,9 @@ interface ProjectionDao {
     @Query("SELECT * FROM placement_events WHERE placementId = :id ORDER BY at ASC")
     fun observeTimeline(id: String): Flow<List<PlacementEventProjection>>
 
+    @Query("SELECT DISTINCT placementId FROM placement_events WHERE type = 'PLACEMENT_SITE_REACTION'")
+    fun observeReactionPlacementIds(): Flow<List<String>>
+
     @Query("SELECT * FROM placements WHERE removedAt IS NULL")
     suspend fun activeNow(): List<PlacementProjection>
 }

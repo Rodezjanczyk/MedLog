@@ -10,6 +10,7 @@ import pl.medlog.ui.history.HistoryViewModel
 import pl.medlog.ui.scan.ScanViewModel
 import pl.medlog.ui.settings.BackupViewModel
 import pl.medlog.ui.settings.SettingsViewModel
+import pl.medlog.ui.stats.StatsViewModel
 import pl.medlog.ui.today.TodayViewModel
 
 class MedlogViewModelFactory(
@@ -27,6 +28,9 @@ class MedlogViewModelFactory(
 
         modelClass.isAssignableFrom(HistoryViewModel::class.java) ->
             HistoryViewModel(container.repository)
+
+        modelClass.isAssignableFrom(StatsViewModel::class.java) ->
+            StatsViewModel(container.repository)
 
         modelClass.isAssignableFrom(PlacementDetailViewModel::class.java) ->
             PlacementDetailViewModel(container.repository, arg.orEmpty())

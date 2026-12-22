@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -53,6 +56,8 @@ import pl.medlog.ui.history.HistoryScreen
 import pl.medlog.ui.scan.ScanScreen
 import pl.medlog.ui.settings.SettingsScreen
 import pl.medlog.ui.setup.SetupScreen
+import pl.medlog.ui.stats.StatsIcon
+import pl.medlog.ui.stats.StatsScreen
 import pl.medlog.ui.theme.MedlogTheme
 import pl.medlog.ui.today.TodayScreen
 
@@ -71,10 +76,11 @@ class MainActivity : ComponentActivity() {
 private sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
     data object Today : Dest("today", "Dziś", Icons.Filled.Home)
     data object History : Dest("history", "Historia", Icons.AutoMirrored.Filled.List)
+    data object Stats : Dest("stats", "Statystyki", StatsIcon)
     data object Settings : Dest("settings", "Ustawienia", Icons.Filled.Settings)
 }
 
-private val bottomDests = listOf(Dest.Today, Dest.History, Dest.Settings)
+private val bottomDests = listOf(Dest.Today, Dest.History, Dest.Stats, Dest.Settings)
 
 /** Content never stretches wider than this on tablets / landscape (readable line length). */
 private val MaxContentWidth = 720.dp
@@ -109,6 +115,7 @@ private fun MedlogRoot() {
     val title = when {
         currentRoute == Dest.Today.route -> "MedLog"
         currentRoute == Dest.History.route -> "Historia"
+        currentRoute == Dest.Stats.route -> "Statystyki"
         currentRoute == Dest.Settings.route -> "Ustawienia"
         currentRoute?.startsWith("setup") == true -> "Mój sprzęt"
         currentRoute?.startsWith("add/") == true -> "Nowy wpis"
@@ -131,7 +138,7 @@ private fun MedlogRoot() {
                             selected = backStack?.destination?.hierarchy?.any { it.route == d.route } == true,
                             onClick = { nav.goTo(d) },
                             icon = { Icon(d.icon, contentDescription = null) },
-                            label = { Text(d.label) },
+                            label = { NavLabel(d.label) },
                         )
                     }
                 }
@@ -146,7 +153,7 @@ private fun MedlogRoot() {
                             selected = backStack?.destination?.hierarchy?.any { it.route == d.route } == true,
                             onClick = { nav.goTo(d) },
                             icon = { Icon(d.icon, contentDescription = null) },
-                            label = { Text(d.label) },
+                            label = { NavLabel(d.label) },
                         )
                     }
                 }
@@ -167,6 +174,7 @@ private fun MedlogRoot() {
                     composable(Dest.History.route) {
                         HistoryScreen(onOpenPlacement = { id -> nav.navigate("detail/$id") })
                     }
+                    composable(Dest.Stats.route) { StatsScreen() }
                     composable(Dest.Settings.route) {
                         SettingsScreen(onOpenSetup = { nav.navigate("setup?first=false") })
                     }
@@ -212,6 +220,17 @@ private fun MedlogRoot() {
                 }
             }
         }
+    }
+}
+
+/** Four tabs do not fit at 200% font (words broke in half), so tab labels grow only up to 130%. */
+@Composable
+private fun NavLabel(text: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+    ) {
+        Text(text, maxLines = 1, softWrap = false)
     }
 }
 

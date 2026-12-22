@@ -56,6 +56,10 @@ class MedlogRepository(
     val failures: Flow<List<Placement>> =
         projections.observeFailures().map { list -> list.map { it.toDomain() } }
 
+    /** Placements with at least one skin reaction logged. */
+    val reactionPlacementIds: Flow<Set<String>> =
+        projections.observeReactionPlacementIds().map { it.toSet() }
+
     fun placementsByCategory(category: Category): Flow<List<Placement>> =
         projections.observeByCategory(category.name).map { list -> list.map { it.toDomain() } }
 
