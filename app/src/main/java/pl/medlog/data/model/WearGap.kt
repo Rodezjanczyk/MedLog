@@ -15,15 +15,11 @@ data class WearGap(
     val fellOff: Boolean get() = last.outcome == Outcome.DISLODGED
 
     /**
-     * Whether Today shows the "Bez … od" card. A set is always needed, so any way it ended
-     * counts; a sensor only after it fell off (a planned end of a sensor is the usual case).
+     * Whether Today shows the "Bez … od" card: for sets and sensors, however the last one ended
+     * (taken off, fell off, failure). Reservoirs never.
      */
     val showOnToday: Boolean
-        get() = when (category) {
-            Category.INFUSION_SET -> true
-            Category.CGM_SENSOR -> fellOff
-            else -> false
-        }
+        get() = category == Category.INFUSION_SET || category == Category.CGM_SENSOR
 
     companion object {
         /** Null while one of [category] is worn, or when there has never been one. */

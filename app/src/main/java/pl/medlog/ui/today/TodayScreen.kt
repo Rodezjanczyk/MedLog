@@ -31,7 +31,7 @@ import pl.medlog.data.model.Outcome
 import pl.medlog.data.model.WearGap
 import pl.medlog.ui.common.EmptyState
 import pl.medlog.ui.common.NotificationsOffBanner
-import pl.medlog.ui.common.SensorFellOffDialog
+import pl.medlog.ui.common.SensorTakenOffDialog
 import pl.medlog.ui.common.SetTakenOffDialog
 import pl.medlog.ui.common.rememberNow
 import pl.medlog.ui.format.countdownLabel
@@ -86,7 +86,7 @@ fun TodayScreen(
             onAdd = { onAdd(Category.CGM_SENSOR) },
             onOpen = onOpenPlacement,
             gap = state.sensorGap,
-            offLabel = "Wypadł sensor",
+            offLabel = "Zdjęto sensor",
             onOff = { closing = state.sensor },
         )
 
@@ -97,11 +97,11 @@ fun TodayScreen(
 
     closing?.let { p ->
         if (p.category == Category.CGM_SENSOR) {
-            SensorFellOffDialog(
+            SensorTakenOffDialog(
                 appliedAt = p.appliedAt,
                 onDismiss = { closing = null },
-                onConfirm = { at, note ->
-                    vm.sensorFellOff(p.id, at, note)
+                onConfirm = { at, note, fellOut ->
+                    vm.takenOff(p.id, at, note, fellOut)
                     closing = null
                 },
             )
@@ -110,7 +110,7 @@ fun TodayScreen(
                 appliedAt = p.appliedAt,
                 onDismiss = { closing = null },
                 onConfirm = { at, note, fellOut ->
-                    vm.setTakenOff(p.id, at, note, fellOut)
+                    vm.takenOff(p.id, at, note, fellOut)
                     closing = null
                 },
             )
@@ -162,7 +162,11 @@ private fun GapCard(gap: WearGap, now: Instant, onOpen: (String) -> Unit) {
             )
             Text(
                 when {
-                    gap.category == Category.CGM_SENSOR -> "Poprzedni wypadł"
+                    gap.category == Category.CGM_SENSOR -> when (gap.last.outcome) {
+                        Outcome.DISLODGED -> "Poprzedni wypadł"
+                        Outcome.FAILED -> "Poprzedni: awaria"
+                        else -> "Poprzedni zdjęty"
+                    }
                     gap.last.outcome == Outcome.DISLODGED -> "Poprzednie wypadło"
                     gap.last.outcome == Outcome.FAILED -> "Poprzednie: awaria"
                     else -> "Poprzednie zdjęto"

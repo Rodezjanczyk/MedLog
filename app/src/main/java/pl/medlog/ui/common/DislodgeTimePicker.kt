@@ -76,7 +76,7 @@ fun DislodgeTimePicker(
     }
 }
 
-/** The one "sensor fell off" dialog, used on Today and on the details screen. */
+/** "Wypadło" for a sensor on the details screen: it fell off, only the time is asked. */
 @Composable
 fun SensorFellOffDialog(
     appliedAt: Instant,
@@ -86,7 +86,7 @@ fun SensorFellOffDialog(
 ) = TakenOffDialog(
     title = "Wypadł sensor",
     appliedAt = appliedAt,
-    withKindChoice = false,
+    kind = null,
     onDismiss = onDismiss,
     onConfirm = { at, note, _ -> onConfirm(at, note) },
     initial = initial,
@@ -101,24 +101,42 @@ fun SetTakenOffDialog(
 ) = TakenOffDialog(
     title = "Zdjęto wkłucie",
     appliedAt = appliedAt,
-    withKindChoice = true,
+    kind = KindLabels(removed = "Zdjęte", fell = "Wypadło", removedSummary = "Zdjęto", fellSummary = "Wypadło"),
     onDismiss = onDismiss,
     onConfirm = onConfirm,
 )
+
+/** "Zdjęto sensor" on Today: taken off (default) or fell off, then when. Same as for a set. */
+@Composable
+fun SensorTakenOffDialog(
+    appliedAt: Instant,
+    onDismiss: () -> Unit,
+    onConfirm: (at: Instant, note: String?, fellOut: Boolean) -> Unit,
+) = TakenOffDialog(
+    title = "Zdjęto sensor",
+    appliedAt = appliedAt,
+    kind = KindLabels(removed = "Zdjęty", fell = "Wypadł", removedSummary = "Zdjęto", fellSummary = "Wypadł"),
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+)
+
+/** The "taken off / fell off" choice, worded for the item (set: neuter, sensor: masculine). */
+private data class KindLabels(val removed: String, val fell: String, val removedSummary: String, val fellSummary: String)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TakenOffDialog(
     title: String,
     appliedAt: Instant,
-    withKindChoice: Boolean,
+    /** Null: no choice, it fell off. */
+    kind: KindLabels?,
     onDismiss: () -> Unit,
     onConfirm: (Instant, String?, Boolean) -> Unit,
     initial: DislodgeTime = DislodgeTime.MinutesAgo(0),
 ) {
     var time by remember { mutableStateOf(initial) }
-    // Sensor dialog: it always fell off. Set dialog: "Zdjęte" unless the user picks "Wypadło".
-    var fellOut by remember { mutableStateOf(!withKindChoice) }
+    // Without a choice it always fell off; with one, "taken off" unless the user picks "fell off".
+    var fellOut by remember { mutableStateOf(kind == null) }
     var note by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     val now by rememberNow(everyMillis = 1_000)
@@ -131,18 +149,18 @@ private fun TakenOffDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (withKindChoice) {
+                if (kind != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !fellOut, onClick = { fellOut = false }, label = { Text("Zdjęte") })
-                        FilterChip(selected = fellOut, onClick = { fellOut = true }, label = { Text("Wypadło") })
+                        FilterChip(selected = !fellOut, onClick = { fellOut = false }, label = { Text(kind.removed) })
+                        FilterChip(selected = fellOut, onClick = { fellOut = true }, label = { Text(kind.fell) })
                     }
                 }
                 DislodgeTimePicker(
                     time, { time = it }, appliedAt, now,
                     summaryLabel = when {
-                        !withKindChoice -> "Wypadł"
-                        fellOut -> "Wypadło"
-                        else -> "Zdjęto"
+                        kind == null -> "Wypadł"
+                        fellOut -> kind.fellSummary
+                        else -> kind.removedSummary
                     },
                 )
                 OutlinedTextField(

@@ -78,8 +78,18 @@ class WearGapTest {
         ), Category.INFUSION_SET))
     }
 
-    @Test fun sensorRemovedAsPlanned_notShown() {
-        assertFalse(WearGap.of(listOf(sensor("a", "2026-12-08T08:00:00Z", fell)))!!.showOnToday)
+    @Test fun sensorTakenOffAnyWay_showsTheGap() {
+        for (o in listOf(Outcome.SCHEDULED, Outcome.DISLODGED, Outcome.FAILED)) {
+            val gap = WearGap.of(listOf(sensor("a", "2026-12-08T08:00:00Z", fell, o)))!!
+            assertEquals(fell, gap.since)
+            assertTrue(gap.showOnToday)
+            assertEquals(o == Outcome.DISLODGED, gap.fellOff)
+        }
+    }
+
+    @Test fun reservoirGap_neverShown() {
+        val res = sensor("r", "2026-12-08T08:00:00Z", fell).copy(category = Category.RESERVOIR)
+        assertFalse(WearGap.of(listOf(res), Category.RESERVOIR)!!.showOnToday)
     }
 
     @Test fun setAndSensorGapsAreIndependent() {

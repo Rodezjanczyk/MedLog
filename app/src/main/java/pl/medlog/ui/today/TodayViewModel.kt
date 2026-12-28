@@ -18,7 +18,7 @@ class TodayViewModel(private val repository: MedlogRepository) : ViewModel() {
     data class State(
         val infusionSet: Placement? = null,
         val sensor: Placement? = null,
-        /** Set only when the last sensor fell off and no new one is worn yet. */
+        /** Set when no sensor is worn (after any end of the last one). */
         val sensorGap: WearGap? = null,
         /** Set when no infusion set is worn (after any end of the last one). */
         val setGap: WearGap? = null,
@@ -42,11 +42,8 @@ class TodayViewModel(private val repository: MedlogRepository) : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
 
-    fun sensorFellOff(id: String, at: Instant, note: String?) {
-        viewModelScope.launch { repository.markDislodged(id, at, note) }
-    }
-
-    fun setTakenOff(id: String, at: Instant, note: String?, fellOut: Boolean) {
+    /** "Zdjęto wkłucie" / "Zdjęto sensor": fell off = DISLODGED (warranty path), else a planned removal. */
+    fun takenOff(id: String, at: Instant, note: String?, fellOut: Boolean) {
         viewModelScope.launch {
             if (fellOut) repository.markDislodged(id, at, note) else repository.markRemoved(id, at, note)
         }

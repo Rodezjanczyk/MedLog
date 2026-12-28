@@ -127,10 +127,11 @@ a aplikacja zapamiętuje mapowanie GTIN → profil na przyszłość.
    - Kafel aktywnego wkłucia i aktywnego sensora: licznik „zmień za 1 d 4 h", pasek postępu.
    - Alerty: element przeterminowany / awaria niezgłoszona.
    - Duże przyciski: **+ Wkłucie**, **+ Sensor**.
-   - Aktywny sensor: pod „Wymień na nowe” przycisk **„Wypadł sensor”** → okno z czasem: teraz / 15 min / 30 min / 1 godz. temu,
-     dowolna liczba minut albo data i godzina (jedna wartość, trzy sposoby), notatka opcjonalnie.
-   - Po wypadnięciu, aż do założenia nowego: karta **„Bez sensora od 14:05 (2 godz 10 min)”**; dotknięcie otwiera
-     szczegóły tamtego sensora (reklamacja).
+   - Aktywny sensor: pod „Wymień na nowe” przycisk **„Zdjęto sensor”** (od 1.3, wcześniej „Wypadł sensor”) → wybór
+     „Zdjęty” / „Wypadł” i okno z czasem: teraz / 15 min / 30 min / 1 godz. temu, dowolna liczba minut albo data i godzina
+     (jedna wartość, trzy sposoby), notatka opcjonalnie.
+   - Potem, aż do założenia nowego: karta **„Bez sensora od 14:05 (2 godz 10 min)”** z „Poprzedni zdjęty / wypadł / awaria”;
+     dotknięcie otwiera szczegóły tamtego sensora (reklamacja).
    - Aktywne wkłucie: pod „Wymień na nowe” przycisk **„Zdjęto wkłucie”** → to samo okno czasu, plus wybór „Zdjęte” / „Wypadło”.
      Potem, aż do nowego wkłucia, karta **„Bez wkłucia od 14:05 (…)”** z „Poprzednie zdjęto / wypadło / awaria”.
 
@@ -425,7 +426,9 @@ app/src/main/java/.../medlog/
 - Czas wypadnięcia: od założenia do teraz, przy wymianie także nie później niż założenie nowego (`data/model/DislodgeTime.kt`).
   „X minut temu” liczy się od chwili zapisu.
 - Przy wymianie z „Poprzedni sensor wypadł” podaje się, kiedy wypadł (domyślnie: przy założeniu nowego), więc czas noszenia w reklamacji jest prawdziwy.
-- Karta przerwy sensora tylko po wypadnięciu; po planowym zdjęciu lub awarii zostaje sam przycisk „Dodaj sensor”.
+- ~~Karta przerwy sensora tylko po wypadnięciu.~~ Zmienione 2026-12-28 (właściciel: „przy sensorze tak jak przy wkłuciu”):
+  „Zdjęto sensor” z wyborem „Zdjęty” (`PLACEMENT_REMOVED`) / „Wypadł” (`PLACEMENT_DISLODGED`), karta przerwy po każdym
+  zakończeniu ostatniego sensora. W szczegółach sensora „Wypadło” zostaje jak było.
 - **Wkłucie (2026-12-21):** „Zdjęto wkłucie” zapisuje `PLACEMENT_REMOVED` albo, przy „Wypadło”, `PLACEMENT_DISLODGED`.
   Karta „Bez wkłucia od…” po każdym zakończeniu ostatniego wkłucia (`data/model/WearGap.kt`, dawniej `SensorGap`).
   „Wymień na nowe” dla wkłucia: „Poprzednie zdjęto wcześniej” + „Kiedy zdjęto”. Zbiornik zostaje aktywny, jak dotąd.
